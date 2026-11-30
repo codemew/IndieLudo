@@ -5,8 +5,16 @@
  * phone that was upright. So it now asks the screen itself, and never shows while typing.
  */
 const FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select';
-/** Phones only: a tablet or desktop held landscape is fine. */
-const PHONE_SHORT_SIDE_MAX = 500;
+/**
+ * Phones only: a tablet, a desktop, or a foldable opened up (Galaxy Z Fold8's inner screen is
+ * about 840 CSS px across) held landscape is fine. A foldable's cover screen (about 416) is a phone.
+ */
+export const PHONE_SHORT_SIDE_MAX = 500;
+
+/** A phone-sized screen, by its short side (a foldable changes this when it's opened or closed). */
+export function isPhoneScreen(screenW = screen.width, screenH = screen.height): boolean {
+  return Math.min(screenW, screenH) <= PHONE_SHORT_SIDE_MAX;
+}
 
 /** True for a phone turned on its side; exported for tests. */
 export function isSideways(o: { orientationType?: string; screenW: number; screenH: number; typing: boolean }): boolean {

@@ -280,6 +280,17 @@ The lobby shows each player's lifetime wins (🏆) beside their name.
 
 **Screen:** the board stays square and edge to edge. The queued dice are on the left. The dice is on the right and only shows while someone still has to roll; once the rolls are done, their values stay in the queue chips.
 
+## Screen shapes: phones, foldables, tablets
+
+The app is laid out for a tall phone, and adapts to other shapes:
+
+- **A phone** keeps the board across the full width, with the bars above and below it. Turned sideways, it asks to be held upright, and the installed app (or fullscreen) locks it upright.
+- **A foldable's cover screen, or anything squat and upright** (about 10:16 to square, such as the Galaxy Z Fold8's cover screen, or its inner screen held upright at 3:4) gets slimmer bars, a smaller dice and dock, and no empty row of player cards, so the board can use the height. On the Fold8's cover screen the board fills the width when the app is fullscreen.
+- **A foldable opened and turned, a tablet or a laptop** (landscape, at least 420 px tall) puts the board on the left at full height. The top bar, the player cards and the dice go in a column on the right, one card to a line (two to a line when the screen is short). The lobby shows the rules beside the seats.
+- **Orientation lock:** portrait is locked on phone-sized screens only (short side up to 500 CSS px). Opening a foldable unlocks it, and closing it locks it again.
+
+`npm run test:e2e` checks these at the Galaxy Z Fold8's sizes and on a phone (`e2e/layout.e2e.ts`).
+
 ## Lobby music
 
 Once **every seat in the lobby is taken** (by people or bots: a seat a bot fills counts), every phone in it plays the lobby music at 10% volume, on repeat, each repeat fading in over the last 4 seconds of the one before. When the game starts it doesn't repeat any more: the track plays on to its end, over the game. It starts again when the match is over, on the results screen and back in the lobby (though the bots leave their seats at the end of a match), and loops until the next game starts. Leaving the lobby fades it out. It follows the 🔊/🔇 sound button, and like every sound it starts after the first tap on the screen (browsers don't allow sound before one).

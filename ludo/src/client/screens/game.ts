@@ -94,7 +94,7 @@ export function gameScreen(root: HTMLElement): () => void {
       <button class="icon-btn" id="sound" aria-label="Sound"></button>
     </header>
     <div class="vote-bar" id="vote-bar" role="alertdialog" aria-live="assertive" hidden></div>
-    <div class="players players-${topRow.length}">${topRow.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('')}</div>
+    <div class="players players-top players-${topRow.length}">${topRow.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('')}</div>
     <div class="board-wrap" id="board-wrap">
       <div class="board board-${geo.n}" id="board" style="--bw:${geo.w};--bh:${geo.h};--yard:${yardSize(geo)}">
         ${boardSvg(geo)}
@@ -108,7 +108,7 @@ export function gameScreen(root: HTMLElement): () => void {
         <div class="bubble-layer" id="bubbles"></div>
       </div>
     </div>
-    <div class="players players-${bottomRow.length}">${bottomRow.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('')}</div>
+    <div class="players players-bottom players-${bottomRow.length}">${bottomRow.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('')}</div>
     <footer class="dock">
       <div class="dock-left">
         <div class="queue" id="queue"></div>
@@ -311,7 +311,11 @@ export function gameScreen(root: HTMLElement): () => void {
         const h = br.height / geo.h;
         return { left: br.left + cx * w, top: br.top + cy * h, width: w, height: h };
       },
-      topLimit: () => ($(root, '.game-top').getBoundingClientRect().bottom || 0) + 4,
+      // Under the top bar, unless the bar sits beside the board (the wide-screen layout).
+      topLimit: () => {
+        const top = $(root, '.game-top').getBoundingClientRect();
+        return (top.left >= board.getBoundingClientRect().right ? 0 : top.bottom || 0) + 4;
+      },
       // The gold and blue markers stay tappable while the bubble is open: keep clear of them.
       avoid: () => [...targets.querySelectorAll('.target[data-token]')].map((m) => m.getBoundingClientRect()),
       watch: [board],

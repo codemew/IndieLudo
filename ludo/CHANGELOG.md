@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- **Foldables, tablets and wide screens (Galaxy Z Fold8).**
+  - **Squat portrait screens** (a foldable's 10:16 cover screen, or its 3:4 inner screen held upright) get slimmer bars and a smaller dice. A row of player cards with nobody in it folds away, so the board can grow. On the Fold8's cover screen the board goes from 333 to 412 px fullscreen, and from 236 to 348 px in the browser.
+  - **Landscape screens with room** (the Fold8 opened and turned, a tablet, a laptop) put the board on the left at full height, with the top bar, player cards and dice in a column beside it. On the Fold8's inner screen the board goes from 406 to 710 px.
+  - **The lobby** shows the rules beside the seats on a wide screen.
+  - **Portrait lock on phones only.** It used to apply on any screen in the installed app or in fullscreen, which turned an opened foldable or a tablet sideways. Now opening a foldable unlocks it, and closing it locks it again. The app manifest no longer fixes portrait.
+
 ### Fixed
 - **Vote to abandon: the bar showed when no vote was running.** An empty bar sat under the top of the game screen all the time, and stayed after a vote ended. It now shows only while a vote is on.
 

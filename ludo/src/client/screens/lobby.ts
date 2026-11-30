@@ -38,45 +38,49 @@ export function lobbyScreen(root: HTMLElement): () => void {
       <button class="icon-btn" id="mute" aria-label="Mute myself"></button>
     </header>
     <section class="lobby-body">
-      <p class="muted center" id="lobby-hint"></p>
-      <div class="mode-switch" id="mode" role="radiogroup" aria-label="Game mode">
-        <button class="mode-opt" data-teams="0" role="radio">🎲 Classic</button>
-        <button class="mode-opt" data-teams="1" role="radio">🤝 Team-up</button>
-      </div>
-      <div class="mode-switch size-switch" id="size" role="radiogroup" aria-label="Players">
-        ${BOARD_SIZES.map((n) => `<button class="mode-opt size-opt" data-size="${n}" role="radio">${n} players</button>`).join('')}
-      </div>
-      <label class="rule-check" id="share-rule" hidden>
-        <input type="checkbox" id="share" />
-        <span class="rule-box" aria-hidden="true"></span>
-        <span class="rule-text"><b>Turn sharing</b><small>On your turn, use a roll on your teammate's tokens too</small></span>
-      </label>
-      <label class="rule-check" id="powerups-rule">
-        <input type="checkbox" id="powerups" />
-        <span class="rule-box" aria-hidden="true"></span>
-        <span class="rule-text"><b>⚡ Power ups</b><small>Power-ups on the stars: a token that lands on one keeps its power until it's captured or home:
-          <span class="rule-powers">${POWERS.map((p) => `<span>${POWER_INFO[p].icon} ${POWER_INFO[p].name}</span>`).join('')}</span></small></span>
-      </label>
-      <label class="rule-check" id="golden-rule">
-        <input type="checkbox" id="golden" />
-        <span class="rule-box" aria-hidden="true"></span>
-        <span class="rule-text"><b>👑 Golden token</b><small>One token each, picked at random: out of base on any roll, and a capture only sends it back to its start square</small></span>
-      </label>
-      <div class="rule-slider" id="move-time-rule">
-        <label for="move-time"><b>⏱ Time to move</b><small>After a roll, to pick which token moves (rolling keeps its own time)</small></label>
-        <div class="slider-row">
-          <input type="range" id="move-time" min="${MOVE_SECONDS_MIN}" max="${MOVE_SECONDS_MAX}" step="1" list="move-time-marks" aria-valuetext="5 seconds" />
-          <output id="move-time-out" for="move-time">5s</output>
+      <div class="lobby-rules">
+        <p class="muted center" id="lobby-hint"></p>
+        <div class="mode-switch" id="mode" role="radiogroup" aria-label="Game mode">
+          <button class="mode-opt" data-teams="0" role="radio">🎲 Classic</button>
+          <button class="mode-opt" data-teams="1" role="radio">🤝 Team-up</button>
         </div>
-        <datalist id="move-time-marks">${Array.from({ length: MOVE_SECONDS_MAX - MOVE_SECONDS_MIN + 1 }, (_, i) => `<option value="${MOVE_SECONDS_MIN + i}"></option>`).join('')}</datalist>
-        <div class="slider-ticks" aria-hidden="true">${Array.from({ length: MOVE_SECONDS_MAX - MOVE_SECONDS_MIN + 1 }, (_, i) => `<span>${MOVE_SECONDS_MIN + i}</span>`).join('')}</div>
+        <div class="mode-switch size-switch" id="size" role="radiogroup" aria-label="Players">
+          ${BOARD_SIZES.map((n) => `<button class="mode-opt size-opt" data-size="${n}" role="radio">${n} players</button>`).join('')}
+        </div>
+        <label class="rule-check" id="share-rule" hidden>
+          <input type="checkbox" id="share" />
+          <span class="rule-box" aria-hidden="true"></span>
+          <span class="rule-text"><b>Turn sharing</b><small>On your turn, use a roll on your teammate's tokens too</small></span>
+        </label>
+        <label class="rule-check" id="powerups-rule">
+          <input type="checkbox" id="powerups" />
+          <span class="rule-box" aria-hidden="true"></span>
+          <span class="rule-text"><b>⚡ Power ups</b><small>Power-ups on the stars: a token that lands on one keeps its power until it's captured or home:
+            <span class="rule-powers">${POWERS.map((p) => `<span>${POWER_INFO[p].icon} ${POWER_INFO[p].name}</span>`).join('')}</span></small></span>
+        </label>
+        <label class="rule-check" id="golden-rule">
+          <input type="checkbox" id="golden" />
+          <span class="rule-box" aria-hidden="true"></span>
+          <span class="rule-text"><b>👑 Golden token</b><small>One token each, picked at random: out of base on any roll, and a capture only sends it back to its start square</small></span>
+        </label>
+        <div class="rule-slider" id="move-time-rule">
+          <label for="move-time"><b>⏱ Time to move</b><small>After a roll, to pick which token moves (rolling keeps its own time)</small></label>
+          <div class="slider-row">
+            <input type="range" id="move-time" min="${MOVE_SECONDS_MIN}" max="${MOVE_SECONDS_MAX}" step="1" list="move-time-marks" aria-valuetext="5 seconds" />
+            <output id="move-time-out" for="move-time">5s</output>
+          </div>
+          <datalist id="move-time-marks">${Array.from({ length: MOVE_SECONDS_MAX - MOVE_SECONDS_MIN + 1 }, (_, i) => `<option value="${MOVE_SECONDS_MIN + i}"></option>`).join('')}</datalist>
+          <div class="slider-ticks" aria-hidden="true">${Array.from({ length: MOVE_SECONDS_MAX - MOVE_SECONDS_MIN + 1 }, (_, i) => `<span>${MOVE_SECONDS_MIN + i}</span>`).join('')}</div>
+        </div>
       </div>
-      <p class="muted small center mode-note" id="mode-note"></p>
-      <div class="seat-grid" id="seats"></div>
-      <div class="watchers" id="watchers"></div>
-      <div class="lobby-voice" id="lobby-voice">
-        <div class="menu-heading">🎙 Voice chat</div>
-        <p class="muted small">Everyone in the lobby is in it, during matches too. Use the mic button to mute yourself. Can't hear someone? Tap Rejoin.</p>
+      <div class="lobby-people">
+        <p class="muted small center mode-note" id="mode-note"></p>
+        <div class="seat-grid" id="seats"></div>
+        <div class="watchers" id="watchers"></div>
+        <div class="lobby-voice" id="lobby-voice">
+          <div class="menu-heading">🎙 Voice chat</div>
+          <p class="muted small">Everyone in the lobby is in it, during matches too. Use the mic button to mute yourself. Can't hear someone? Tap Rejoin.</p>
+        </div>
       </div>
     </section>
     <footer class="bottom-bar" id="actions"></footer>`;

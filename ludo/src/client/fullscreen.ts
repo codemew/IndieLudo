@@ -1,3 +1,4 @@
+import { isPhoneScreen } from './rotateHint.js';
 import { ICONS } from './ui.js';
 
 type FsDocument = Document & {
@@ -45,7 +46,37 @@ export function onFullscreenChange(fn: () => void): () => void {
   };
 }
 
-/** Must be called from a user gesture. Locks portrait where the browser allows it. */
+type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
+
+/**
+ * Portrait on a phone, any way round on a bigger screen (a tablet, a foldable opened up: the game
+ * has a landscape layout for those). Browsers allow a lock only in fullscreen or in the installed
+ * app, which is when this applies it.
+ */
+export async function syncOrientationLock(): Promise<void> {
+  if (!isFullscreen() && !isStandalone()) return;
+  const o = screen.orientation as Lockable | undefined;
+  try {
+    if (isPhoneScreen()) await o?.lock?.('portrait');
+    else o?.unlock?.();
+  } catch {
+    /* not supported (desktop, iOS) */
+  }
+}
+
+/** Keeps the lock right as a foldable is opened or closed, and as fullscreen comes and goes. */
+export function installOrientationLock(): void {
+  let phone = isPhoneScreen();
+  window.addEventListener('resize', () => {
+    if (isPhoneScreen() === phone) return;
+    phone = isPhoneScreen();
+    void syncOrientationLock();
+  });
+  onFullscreenChange(() => void syncOrientationLock());
+  void syncOrientationLock();
+}
+
+/** Must be called from a user gesture. Locks portrait on a phone, where the browser allows it. */
 export async function enterFullscreen(): Promise<void> {
   if (isFullscreen() || !canFullscreen()) return;
   const el = document.documentElement as FsElement;
@@ -55,11 +86,7 @@ export async function enterFullscreen(): Promise<void> {
   } catch {
     return;
   }
-  try {
-    await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('portrait');
-  } catch {
-    /* not supported (desktop, iOS) */
-  }
+  await syncOrientationLock();
 }
 
 /**

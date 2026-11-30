@@ -5561,3 +5561,154 @@ polygon.b-inner {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* ---------- foldables, tablets and wide screens ----------
+   A phone is tall and narrow (about 9:19.5), and the game screen is laid out for that: the board
+   takes the width, and the bars above and below it take what height is left. Two other shapes
+   need their own layout:
+   - Squat portrait, about 10:16 to square: a foldable's cover screen (Galaxy Z Fold8: 10:16,
+     shorter still in the browser) or its inner screen held upright (3:4). The board is limited
+     by the height there, so the bars get slimmer, and a row of player cards nobody sits in folds
+     away.
+   - Landscape with room to spare: a foldable opened and turned (4:3), a tablet, a laptop. The
+     board takes the full height on the left, and the bars stack in a column beside it.
+   A phone turned sideways is shorter than 420px: it keeps the "Turn your phone upright" card. */
+
+@media (min-aspect-ratio: 3/5) and (max-aspect-ratio: 21/20) {
+  .screen-game {
+    gap: 4px;
+  }
+  .game-top {
+    padding-top: 6px;
+  }
+  .pchip {
+    height: 50px;
+    padding: 4px 10px 6px;
+  }
+  .players-3 .pchip {
+    height: 48px;
+    padding: 4px 7px 6px;
+  }
+  /* Seats are fixed for a whole game, so a row with nobody in it never comes back. */
+  .players:not(:has(.pchip:not(.pchip-empty))) {
+    display: none;
+  }
+  .dock {
+    gap: 10px;
+    padding: 4px 14px calc(8px + var(--sab));
+    height: calc(104px + var(--sab));
+  }
+  .dock-left {
+    gap: 4px;
+  }
+  .queue {
+    height: 56px;
+    padding-bottom: 12px;
+  }
+  .queue .mini-die {
+    width: 34px;
+    height: 34px;
+  }
+  .hint {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .dice-slot {
+    width: 76px;
+    height: 76px;
+  }
+  .dice-slot .dice {
+    --size: 50px;
+    --half: 25px;
+  }
+}
+
+@media (min-aspect-ratio: 21/20) and (min-height: 420px) {
+  .screen-game {
+    --side: clamp(300px, 34vw, 420px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--side);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'board top'
+      'board vote'
+      'board p1'
+      'board p2'
+      'board .'
+      'board dock';
+    column-gap: 4px;
+    row-gap: 8px;
+  }
+  .screen-game > .game-top {
+    grid-area: top;
+    padding-right: 12px;
+  }
+  .screen-game > .vote-bar {
+    grid-area: vote;
+    margin: 0 12px 0 6px;
+  }
+  .screen-game > .players-top {
+    grid-area: p1;
+  }
+  .screen-game > .players-bottom {
+    grid-area: p2;
+  }
+  .screen-game > .board-wrap {
+    grid-area: board;
+    padding: 10px 6px 10px 10px;
+  }
+  .screen-game > .dock {
+    grid-area: dock;
+  }
+  .players:not(:has(.pchip:not(.pchip-empty))) {
+    display: none;
+  }
+  /* Three cards don't fit across the side column: two to a line. */
+  .screen-game > .players-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .screen-game > .players-3 .pchip:nth-child(3) {
+    flex-direction: row;
+    border-left: 4px solid var(--c);
+    border-right: 1px solid var(--border);
+    text-align: left;
+  }
+  /* The fire burns under the side column's queue, not under the board. */
+  .floor-fire {
+    left: auto;
+    width: calc(var(--side) - 124px);
+  }
+}
+
+/* Tall enough: one player card to a line in the side column, all reading left to right. */
+@media (min-aspect-ratio: 21/20) and (min-height: 600px) {
+  .screen-game > .players,
+  .screen-game > .players-3 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 0 12px 0 6px;
+  }
+  .screen-game > .players .pchip-empty {
+    display: none;
+  }
+  .screen-game > .players .pchip:nth-child(n) {
+    flex-direction: row;
+    border-left: 4px solid var(--c);
+    border-right: 1px solid var(--border);
+    text-align: left;
+  }
+}
+
+/* The lobby on a wide screen: the rules on the left, the seats and voice chat on the right. */
+@media (min-aspect-ratio: 21/20) and (min-width: 860px) {
+  .screen-lobby {
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+  .lobby-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: start;
+  }
+}

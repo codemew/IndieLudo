@@ -1,4 +1,7 @@
 import { AVATARS, avatarFace, isAvatarId } from '../../shared/avatars.js';
+import { GAME_INFO, type GameKind } from '../../shared/games.js';
+import { gameCards, screenOf } from '../gameArt.js';
+import { viewSwitch } from '../look.js';
 import { MAX_SPECTATORS, type LobbySummary, type OnlineUser, type PublicLobby } from '../../shared/types.js';
 import { humanIds } from '../../shared/lobbyPeople.js';
 import { HistoryPanel } from '../history.js';
@@ -41,6 +44,8 @@ export function homeScreen(root: HTMLElement): () => void {
     <section class="home-body">
       <div id="my-lobby"></div>
       <div role="tabpanel" id="panel-lobbies" aria-labelledby="tab-lobbies">
+        <div class="section-title" id="pick-title"><h3>Pick a game</h3></div>
+        <div class="game-cards" id="games">${gameCards({})}</div>
         <div class="section-title"><h3>Lobbies</h3><span class="live-dot" title="Live"></span></div>
         <div class="lobby-list" id="lobby-list"></div>
       </div>
@@ -56,6 +61,7 @@ export function homeScreen(root: HTMLElement): () => void {
       <p class="made-with">Made with <span aria-label="love" role="img">❤️</span>, by Somnath</p>
     </footer>`;
 
+  $(root, '#pick-title').appendChild(viewSwitch('compact'));
   const paintSound = () => ($(root, '#sound').textContent = isMuted() ? '🔇' : '🔊');
   paintSound();
   $(root, '#sound').onclick = () => {
@@ -66,6 +72,12 @@ export function homeScreen(root: HTMLElement): () => void {
   $(root, '#menu').onclick = () => openMenu();
   $(root, '#me').onclick = () => profileDialog();
   $(root, '#create').onclick = () => createLobbyDialog();
+  root.querySelectorAll<HTMLButtonElement>('#games .game-card').forEach((b) => {
+    b.onclick = () => {
+      play('tap');
+      createLobbyDialog(b.dataset.game as GameKind);
+    };
+  });
 
   const offFs = bindFullscreenButton($<HTMLButtonElement>(root, '#fullscreen'));
   // While in a lobby you are in its voice chat even here, so the mute control stays at hand.
@@ -203,10 +215,10 @@ function renderMyLobby(box: HTMLElement, lobby: PublicLobby | null): void {
   if (!lobby) return;
   const card = el(`
     <button class="my-lobby-card">
-      <div><div class="eyebrow">You're in · your place is kept</div><div class="lobby-name">${esc(lobby.name)}</div></div>
+      <div><div class="eyebrow">You're in · your place is kept</div><div class="lobby-name">${GAME_INFO[lobby.game ?? 'ludo'].icon} ${esc(lobby.name)}</div></div>
       <span class="chev">${lobby.status === 'playing' ? 'Resume ▶' : 'Open ›'}</span>
     </button>`);
-  card.onclick = () => go(lobby.status === 'playing' ? 'game' : 'lobby');
+  card.onclick = () => go(lobby.status === 'playing' ? screenOf(lobby.game) : 'lobby');
   box.appendChild(card);
 }
 
@@ -223,7 +235,7 @@ function renderList(list: HTMLElement, lobbies: LobbySummary[], mine: PublicLobb
       <button class="lobby-card" style="animation-delay:${i * 40}ms">
         <div class="lobby-main">
           <div class="lobby-name">🔒 ${esc(l.name)}</div>
-          <div class="lobby-sub">Host ${esc(l.hostName)}${l.watching ? ` · 👀 ${l.watching} watching` : ''}${l.teams ? ` · <span class="badge badge-team">🤝 Team-up${l.share ? ' · sharing' : ''}</span>` : ''}${size > 4 ? ` · <span class="badge badge-size">👥 ${size} players</span>` : ''}${l.powerUps ? ' · <span class="badge badge-rule">⚡ Power ups</span>' : ''}${l.golden ? ' · <span class="badge badge-rule">👑 Golden</span>' : ''}</div>
+          <div class="lobby-sub"><span class="badge badge-game gb-${l.game ?? 'ludo'}">${GAME_INFO[l.game ?? 'ludo'].icon} ${GAME_INFO[l.game ?? 'ludo'].name}</span> · Host ${esc(l.hostName)}${l.watching ? ` · 👀 ${l.watching} watching` : ''}${l.teams ? ` · <span class="badge badge-team">🤝 Team-up${l.share ? ' · sharing' : ''}</span>` : ''}${size > 4 ? ` · <span class="badge badge-size">👥 ${size} players</span>` : ''}${l.powerUps ? ' · <span class="badge badge-rule">⚡ Power ups</span>' : ''}${l.golden ? ' · <span class="badge badge-rule">👑 Golden</span>' : ''}${l.portals ? ' · <span class="badge badge-rule">🌀 Portals</span>' : ''}</div>
         </div>
         <div class="lobby-meta">
           <span class="seats">${'<i class="on"></i>'.repeat(l.players)}${'<i></i>'.repeat(Math.max(0, size - l.players))}</span>
@@ -286,14 +298,16 @@ function leaveNote(target?: string): string {
 }
 
 /**
- * New lobby: a name and a join password. The creation password is asked only until this account
+ * New lobby: the game, a name and a join password. The creation password is asked only until this account
  * has entered it once; after that the server remembers the account (an admin can undo that).
  */
-function createLobbyDialog(): void {
+function createLobbyDialog(picked?: GameKind): void {
+  let game: GameKind = picked ?? 'ludo';
   const remembered = Boolean(state.user?.canCreate);
   const body = el(`
     <form class="form" autocomplete="off">
       ${leaveNote()}
+      <div class="game-cards" role="radiogroup" aria-label="Game">${gameCards({ on: game, radio: true, small: true })}</div>
       <label class="field"><span>Lobby name</span><input class="input" name="name" maxlength="32" placeholder="Friday night" /></label>
       <label class="field"><span>Lobby password <small>(share with friends)</small></span><input class="input" name="password" maxlength="64" /></label>
       <label class="field" id="create-pw"${remembered ? ' hidden' : ''}><span>Creation password <small>(asked once: this account is remembered)</small></span><input class="input" type="password" name="createPassword" maxlength="128" /></label>
@@ -302,13 +316,24 @@ function createLobbyDialog(): void {
     </form>`);
   const val = (n: string) => $<HTMLInputElement>(body, `[name=${n}]`).value;
   const errEl = $(body, '.form-error');
+  // The host can still change it in the lobby.
+  body.querySelectorAll<HTMLButtonElement>('.game-card').forEach((b) => {
+    b.onclick = () => {
+      game = b.dataset.game as GameKind;
+      play('tap');
+      body.querySelectorAll('.game-card').forEach((x) => {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-checked', String(x === b));
+      });
+    };
+  });
   const submit = async () => {
     const problem = !val('name').trim() ? 'Give the lobby a name.' : !val('password') ? 'Set a lobby password.' : '';
     if (problem) {
       errEl.textContent = problem;
       return false;
     }
-    const r = await emit<PublicLobby>('lobby:create', { name: val('name').trim(), password: val('password'), createPassword: val('createPassword') });
+    const r = await emit<PublicLobby>('lobby:create', { name: val('name').trim(), password: val('password'), createPassword: val('createPassword'), game });
     if (!r.ok) {
       const field = $(body, '#create-pw');
       if (r.error === 'WRONG_CREATE_PASSWORD' && field.hidden) {

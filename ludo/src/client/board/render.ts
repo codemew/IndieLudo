@@ -63,6 +63,27 @@ function polygonBoardSvg(b: Board, sh: BoardShapes): string {
   return `<svg class="board-svg" viewBox="0 0 ${b.w} ${b.h}" aria-hidden="true">${parts.join('')}</svg>`;
 }
 
+/** The board's outline, drawn once per slice of its thickness (stage.ts); undefined for the square board. */
+export function boardOutline(b: Board): string | undefined {
+  if (!b.shapes) return undefined;
+  const sh = b.shapes;
+  const centre = sh.outline.reduce<[number, number]>((a, p) => [a[0] + p[0] / sh.outline.length, a[1] + p[1] / sh.outline.length], [0, 0]);
+  const apothem = Math.hypot(...([0, 1].map((i) => (sh.outline[0][i] + sh.outline[1][i]) / 2 - centre[i]) as [number, number]));
+  return `<svg class="slab-svg" viewBox="0 0 ${b.w} ${b.h}"><polygon ${roundedInset(sh.outline, centre, apothem, 0, 0.45)}/></svg>`;
+}
+
+/** Portals: a swirl on each end, the two ends of a pair in the same colour. */
+export function renderPortals(b: Board, pairs: readonly (readonly [number, number])[]): string {
+  return pairs
+    .flatMap((pair, i) =>
+      pair.map((square) => {
+        const [x, y] = b.track[square];
+        return `<div class="portal po-${i}" data-square="${square}" role="img" aria-label="Portal" style="left:${((x + 0.5) / b.w) * 100}%;top:${((y + 0.5) / b.h) * 100}%"><i></i><i></i><i></i></div>`;
+      }),
+    )
+    .join('');
+}
+
 /** The static board: one SVG in board units (15×15 for 4 players), coloured through CSS classes. */
 export function boardSvg(b: Board = boardOf(4)): string {
   if (b.shapes) return polygonBoardSvg(b, b.shapes);
@@ -100,9 +121,12 @@ export function boardSvg(b: Board = boardOf(4)): string {
   return `<svg class="board-svg" viewBox="0 0 15 15" aria-hidden="true">${parts.join('')}</svg>`;
 }
 
-/** CSS transform placing a one-cell element at grid position (x, y). */
+/**
+ * CSS transform placing a one-cell element at grid position (x, y). A smaller one is smaller in all
+ * three directions: what stands on the board is as tall as it is wide.
+ */
 export function tf(x: number, y: number, scale = 1): string {
-  return `translate(${x * 100}%, ${y * 100}%) scale(${scale})`;
+  return `translate(${x * 100}%, ${y * 100}%) ${scale === 1 ? 'scale(1)' : `scale3d(${scale}, ${scale}, ${scale})`}`;
 }
 
 /** How long a token takes to shuffle to its new spot on a square it shares. */
@@ -121,6 +145,8 @@ const STACK_OFFSETS: Record<number, Cell[]> = {
   3: [[-0.21, -0.19], [0.21, -0.19], [0, 0.21]],
   4: [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]],
 };
+/** Five or six players' pieces on one square (the table games): two rows. */
+const CROWD_OFFSETS: Cell[] = [[-0.29, -0.2], [0, -0.22], [0.29, -0.2], [-0.29, 0.2], [0, 0.22], [0.29, 0.2]];
 
 /** Full-size tokens alone on a square; smaller the more of them share it. */
 function stackScale(n: number): number {
@@ -131,6 +157,13 @@ export interface Placement {
   x: number;
   y: number;
   scale: number;
+}
+
+/** Where the `i`th of `n` pieces sharing a square goes. */
+export function fanOut([x, y]: Cell, i: number, n: number): Placement {
+  if (n <= 1) return { x, y, scale: 1 };
+  const [dx, dy] = n > 4 ? CROWD_OFFSETS[i % 6] : STACK_OFFSETS[n][i];
+  return { x: x + dx, y: y + dy, scale: n > 4 ? 0.52 : Math.max(0.6, stackScale(n)) };
 }
 
 /** Final position of every token, fanning out tokens that share a square. */
@@ -161,6 +194,25 @@ export function placements(state: GameState): Map<string, Placement> {
   return out;
 }
 
+/**
+ * A pawn below its head: a wide foot, a waist and a collar, in its own colour with the light
+ * falling from the left (the gradients are in pawnDefs, once on the page).
+ */
+const PAWN_SHAPE = 'M14 92 C14 82,24 76,33 72 C41 66,44 50,43 32 L38 28 C38 20,62 20,62 28 L57 32 C56 50,59 66,67 72 C76 76,86 82,86 92 C86 104,14 104,14 92 Z';
+export const PAWN_FOOT = `<svg class="tok-foot" viewBox="0 0 100 104" aria-hidden="true"><path class="pf-c" d="${PAWN_SHAPE}"/><path d="${PAWN_SHAPE}" fill="url(#pawn-side)"/><path d="M14 90 C20 100,80 100,86 90 C86 82,76 77,67 72 C60 78,40 78,33 72 C24 77,14 82,14 90 Z" fill="url(#pawn-foot)"/><ellipse cx="50" cy="28" rx="13" ry="5" fill="#fff" fill-opacity=".35"/></svg>`;
+
+/** The pawns' shared gradients, put on the page once. */
+export function installPawnDefs(): void {
+  if (document.getElementById('pawn-defs')) return;
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<svg id="pawn-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="pawn-side" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".3" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
+      <linearGradient id="pawn-foot" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".6" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+    </defs></svg>`,
+  );
+}
+
 export class TokenLayer {
   readonly els = new Map<string, HTMLButtonElement>();
   /** Tokens shuffling to a new spot on their square, and where to: a redraw for the same spot lets them finish. */
@@ -179,7 +231,9 @@ export class TokenLayer {
       b.className = `token t-${color}`;
       b.setAttribute('aria-label', `${color} token ${id + 1}`);
       // The shadow stays on the board while the squash layer (body and moustache) hops and squashes.
-      b.innerHTML = '<span class="tok-shadow"></span><span class="tok-squash"><span class="tok-body"></span></span>';
+      // On a 3D board the stand holds the squash layer upright (stage.css): the pawn's foot (tok-foot,
+      // hidden on the flat board) under its round head (tok-body).
+      b.innerHTML = `<span class="tok-shadow"></span><span class="tok-stand"><span class="tok-squash">${PAWN_FOOT}<span class="tok-body"></span></span></span>`;
       b.dataset.lvl = '0';
       // Each token's moustache twitches on its own schedule: every 3.3–5.5 s (10% more often than
       // the original 3.6–6 s).

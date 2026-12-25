@@ -16,7 +16,7 @@ type Pose = readonly [number, number];
 const IDLE: Pose = [-20, -32];
 
 /** Cube rotation that shows each face to the viewer. */
-const SHOW: Record<number, Pose> = {
+export const SHOW: Record<number, Pose> = {
   1: [0, 0],
   2: [0, -90],
   3: [-90, 0],
@@ -38,6 +38,9 @@ function face(n: number): string {
   return `<div class="face f${n}">${cells}</div>`;
 }
 
+/** What a cube is made of: solid inner planes and its six faces. */
+export const diceFaces = (): string => `<div class="core"></div><div class="core core-x"></div><div class="core core-y"></div>${[1, 2, 3, 4, 5, 6].map(face).join('')}`;
+
 /** 3D CSS die. It only ever shows values the server sent. */
 export class Dice {
   readonly el: HTMLButtonElement;
@@ -51,7 +54,7 @@ export class Dice {
     this.el = document.createElement('button');
     this.el.className = 'dice';
     this.el.setAttribute('aria-label', 'Roll the dice');
-    this.el.innerHTML = `<div class="cube"><div class="core"></div><div class="core core-x"></div><div class="core core-y"></div>${[1, 2, 3, 4, 5, 6].map(face).join('')}</div><i class="dice-impact" aria-hidden="true"></i>`;
+    this.el.innerHTML = `<div class="cube">${diceFaces()}</div><i class="dice-impact" aria-hidden="true"></i>`;
     this.cube = this.el.querySelector('.cube')!;
     this.impact = this.el.querySelector('.dice-impact')!;
     this.idle();

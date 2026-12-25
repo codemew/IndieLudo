@@ -145,7 +145,7 @@ describe.skipIf(!CHROME || !BUILT)('Team-up', () => {
 
   it('the host switches the lobby to Team-up; seats show the pairs; it needs all four seats', async () => {
     await tap(alice, '.mode-opt[data-teams="1"]');
-    for (const p of [alice, bob]) await until('team-up on', async () => (await p.$eval('.mode-opt.on', (b) => (b as HTMLElement).dataset.teams)) === '1');
+    for (const p of [alice, bob]) await until('team-up on', async () => (await p.$eval('#mode .mode-opt.on', (b) => (b as HTMLElement).dataset.teams)) === '1');
     expect(await bob.$eval('.mode-opt[data-teams="0"]', (b) => (b as HTMLButtonElement).disabled)).toBe(true);
     expect(await alice.$$eval('.team-tag', (ts) => ts.length)).toBe(4);
     // Alice is red: bob moves to yellow, her partner.

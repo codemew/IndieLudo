@@ -253,7 +253,7 @@ describe('the app, end to end', () => {
     sock.replies['lobby:create'] = () => ({ ok: true, data: lobby() });
     modalButton('Create');
     await waitFor('the lobby', () => screen() === 'screen-lobby');
-    expect(emittedOf('lobby:create')).toEqual([{ name: 'Family', password: 'pw', createPassword: '' }]);
+    expect(emittedOf('lobby:create')).toEqual([{ name: 'Family', password: 'pw', game: 'ludo', createPassword: '' }]);
   });
 
   it('the lobby: changes arrive live; a game starting opens the board; the end shows results', async () => {
@@ -385,11 +385,12 @@ describe('the app, end to end', () => {
     await flush(10);
     expect(emittedOf('lobby:close').length).toBe(1);
     // The server's echo of our own close isn't news to us.
-    const before = toasts().length;
+    // (Cleared first: older messages go by themselves meanwhile, and a repeated one only nods.)
+    document.getElementById('toasts')!.innerHTML = '';
     sock.s.fire('lobby:closed', { byAdmin: false, byHost: true });
     sock.s.fire('lobby:state', null);
     await flush(10);
-    expect(toasts().length).toBe(before);
+    expect(toasts()).toEqual([]);
 
     // Back into the lobby for the next steps.
     sock.s.fire('lobby:state', lobby());

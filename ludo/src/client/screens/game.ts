@@ -10,6 +10,7 @@ import {
   FLOAT_PUSH_MS,
   FLOAT_STEP_MS,
   ORB_SPAWN_MS,
+  PORTAL_MS,
   POWER_PICKUP_MS,
   SHIELD_BREAK_MS,
   SURRENDER_MS,
@@ -25,33 +26,34 @@ import {
   type Seat,
   tempoOf,
 } from '../../shared/types.js';
-import { resyncGame, setGameHandler, setRollHandler, showError } from '../app.js';
-import { serverTime } from '../clock.js';
-import { atTempo, float, fly, hop, reducedMotion, setTempo, sleep, slide, squashOnce } from '../board/animate.js';
-import { avatarFace } from '../../shared/avatars.js';
+import { resyncGame, setEmoteHandler, setGameHandler, setRollHandler, showError } from '../app.js';
+import { atTempo, float, fly, hop, reducedMotion, setTempo, sleep, slide, squashOnce, warp } from '../board/animate.js';
+import { Stage } from '../board/stage.js';
 import { moustacheLevel } from '../../shared/heft.js';
 import { installMoustacheDefs, moustacheSvg } from '../moustache.js';
-import { TokenLayer, boardSvg, placements, renderOrbs, yardSize } from '../board/render.js';
+import { TokenLayer, boardOutline, boardSvg, installPawnDefs, placements, renderOrbs, renderPortals, yardSize } from '../board/render.js';
 import { GOLDEN_INFO, POWER_INFO } from '../powerInfo.js';
 import { Dice, dieChip } from '../dice.js';
-import { bindFullscreenButton, canFullscreen, enterFullscreen, isFullscreen } from '../fullscreen.js';
+import { Emotes } from '../emoteUi.js';
+import { bindFullscreenButton } from '../fullscreen.js';
+import { openGameMenu } from '../gameMenu.js';
 import { vibrate } from '../haptics.js';
 import { emit } from '../net.js';
 import { go } from '../router.js';
-import { isMuted, play, setMuted } from '../sound.js';
+import { isMuted, play, playStep, setMuted } from '../sound.js';
 import { state, subscribe, update } from '../store.js';
 import { KEYS, storage, uuid } from '../storage.js';
-import { $, COLOR_NAME, ICONS, confirmDialog, el, esc, modal, setHtml, toast } from '../ui.js';
+import { $, COLOR_NAME, el, esc, modal, setHtml, toast } from '../ui.js';
 import { voice } from '../voice.js';
-import { pingText, signalBars } from '../netUi.js';
+import { paintSeatChip } from '../seatChip.js';
 import { freshDice } from '../queueDiff.js';
 import { REACTION_MS, pickReaction, type ReactionKind } from '../reactions.js';
 import { threatenedTokens } from '../../shared/threats.js';
 import { openBubbleAt, type BubbleOption } from '../bubble.js';
-import { bindMuteButton, voiceBadge, voicePanel } from '../voiceUi.js';
+import { bindVoteBar } from '../voteBar.js';
+import { bindMuteButton } from '../voiceUi.js';
 import { onHold } from '../holdPress.js';
-import { markLeaving } from '../leaving.js';
-import { onVolumeChange, volumeOf, volumeText } from '../listenVolume.js';
+import { onVolumeChange } from '../listenVolume.js';
 import { canAdjust, closeVolumeBubble, openVolumeBubble } from '../volumeBubble.js';
 
 /** Player cards in two rows, each near its colour's base on the board. */
@@ -89,25 +91,14 @@ export function gameScreen(root: HTMLElement): () => void {
     <header class="game-top">
       <button class="icon-btn" id="menu" aria-label="Menu">☰</button>
       <div class="turn-banner" id="banner"></div>
+      <button class="icon-btn" id="emote" aria-label="React or throw something" aria-haspopup="dialog">😀</button>
       <button class="icon-btn" id="voice" aria-label="Mute myself"></button>
       <button class="icon-btn" id="fullscreen" aria-label="Fullscreen" hidden></button>
       <button class="icon-btn" id="sound" aria-label="Sound"></button>
     </header>
     <div class="vote-bar" id="vote-bar" role="alertdialog" aria-live="assertive" hidden></div>
     <div class="players players-top players-${topRow.length}">${topRow.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('')}</div>
-    <div class="board-wrap" id="board-wrap">
-      <div class="board board-${geo.n}" id="board" style="--bw:${geo.w};--bh:${geo.h};--yard:${yardSize(geo)}">
-        ${boardSvg(geo)}
-        <div class="hold-layer" id="holds"></div>
-        <div class="orb-layer" id="orbs"></div>
-        <div class="target-layer" id="targets"></div>
-        <div class="token-layer" id="tokens"></div>
-        <div class="dice-layer" id="dice-layer"></div>
-        <div class="flag-layer" id="flags"></div>
-        <div class="fx-layer" id="fx"></div>
-        <div class="bubble-layer" id="bubbles"></div>
-      </div>
-    </div>
+    <div class="board-wrap" id="board-wrap"></div>
     <div class="players players-bottom players-${bottomRow.length}">${bottomRow.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('')}</div>
     <footer class="dock">
       <div class="dock-left">
@@ -118,10 +109,33 @@ export function gameScreen(root: HTMLElement): () => void {
       <div class="dice-slot" id="dice-slot"></div>
     </footer>`;
 
-  const board = $(root, '#board');
-  const wrap = $(root, '#board-wrap');
+  // The board leans back in 3D with its tokens standing on it, or lies flat (board/stage.ts).
+  const stage = new Stage({
+    wrap: $(root, '#board-wrap'),
+    cols: geo.w,
+    rows: geo.h,
+    cls: `board-${geo.n}`,
+    style: `--yard:${yardSize(geo)}`,
+    outline: boardOutline(geo),
+    // A pawn on the far row, crown and all, stands this far over the board's edge.
+    headroom: 0.85,
+    html: `
+      ${boardSvg(geo)}
+      <div class="portal-layer" id="portals">${renderPortals(geo, gs.portals ?? [])}</div>
+      <div class="hold-layer" id="holds"></div>
+      <div class="orb-layer" id="orbs"></div>
+      <div class="target-layer" id="targets"></div>
+      <div class="token-layer" id="tokens"></div>
+      <div class="dice-layer" id="dice-layer"></div>
+      <div class="flag-layer" id="flags"></div>
+      <div class="fx-layer" id="fx"></div>`,
+  });
+  const board = stage.board;
+  /** Effects that lie on the board (bursts, rings, dust), and banners over it that face you. */
   const fx = $(root, '#fx');
-  const bubbles = $(root, '#bubbles');
+  const hud = stage.hud;
+  const bubbles = el('<div class="bubble-layer" id="bubbles"></div>');
+  hud.appendChild(bubbles);
   const dice = new Dice();
   const diceSlot = $(root, '#dice-slot');
   diceSlot.appendChild(dice.el);
@@ -154,20 +168,6 @@ export function gameScreen(root: HTMLElement): () => void {
   const targets = $(root, '#targets');
   const orbs = $(root, '#orbs');
   const tokens = new TokenLayer($(root, '#tokens'), (color, id) => onTokenTap(color, id));
-
-  // Size the board from its container's content box (never from vh, which jumps with the
-  // keyboard). It must keep the board's exact shape (square for 4 players): if flex squeezed one
-  // side, the SVG would scale to the shorter side and the squares would drift away from the tokens.
-  const ro = new ResizeObserver(() => {
-    const cs = getComputedStyle(wrap);
-    const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const h = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const square = Math.max(0, Math.min(w / geo.w, h / geo.h));
-    board.style.width = `${Math.floor(square * geo.w)}px`;
-    board.style.height = `${Math.floor(square * geo.h)}px`;
-    board.style.setProperty('--cell-px', `${square}px`);
-  });
-  ro.observe(wrap);
 
   const paintSound = () => ($(root, '#sound').textContent = isMuted() ? '🔇' : '🔊');
   paintSound();
@@ -306,10 +306,8 @@ export function gameScreen(root: HTMLElement): () => void {
       label: 'Choose',
       options,
       anchor: () => {
-        const br = board.getBoundingClientRect();
-        const w = br.width / geo.w;
-        const h = br.height / geo.h;
-        return { left: br.left + cx * w, top: br.top + cy * h, width: w, height: h };
+        const r = stage.rect(cx, cy);
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
       },
       // Under the top bar, unless the bar sits beside the board (the wide-screen layout).
       topLimit: () => {
@@ -646,7 +644,9 @@ export function gameScreen(root: HTMLElement): () => void {
           lastMove = { color: e.color, tokenId: e.tokenId };
           const start = tokenCell(e.color, e.from, e.tokenId, geo);
           // A vampire's raid goes up another colour's home column, an astronaut floats backwards (power ups).
-          const path = e.back ? backPathCells(e.color, e.from, e.to, e.tokenId, geo) : pathCells(e.color, e.from, e.to, e.tokenId, geo, e.via);
+          // Portals: it walks to the swirl, and comes out at the other one.
+          const stop = e.portal ?? e.to;
+          const path = e.back ? backPathCells(e.color, e.from, stop, e.tokenId, geo) : pathCells(e.color, e.from, stop, e.tokenId, geo, e.via);
           const idx = work.turn.queue.indexOf(e.die);
           if (idx >= 0) work.turn.queue.splice(idx, 1);
           renderQueue(work, false);
@@ -665,12 +665,19 @@ export function gameScreen(root: HTMLElement): () => void {
             fromBase: e.from === BASE,
             // One of several on its square stands smaller and off-centre: it sets off from there.
             startAt: placements(work).get(`${e.color}:${e.tokenId}`),
-            onStep: (_i, cell) => {
+            onStep: (i, cell) => {
               if (e.cloaked) return;
-              play('step');
+              playStep(i);
               heavyLanding(cell, kills);
             },
           });
+          if (e.portal !== undefined) {
+            const [into, out] = [tokenCell(e.color, e.portal, e.tokenId, geo), tokenCell(e.color, e.to, e.tokenId, geo)];
+            play('portal');
+            burst(into, 'portal');
+            setTimeout(() => !destroyed && burst(out, 'portal'), atTempo(PORTAL_MS * 0.55));
+            await warp(el, into, out, PORTAL_MS);
+          }
           work.tokens[e.color][e.tokenId] = e.to;
           tokens.sync(work, new Set(), null);
           const abs = absoluteSquare(e.color, e.to, geo);
@@ -690,7 +697,8 @@ export function gameScreen(root: HTMLElement): () => void {
           burst(from, e.color);
           // The blow: a ring in the capturer's colour and a jolt through the board.
           shockwave(from, e.color);
-          jolt(3);
+          jolt(5);
+          stage.zoom(from[0], from[1], 1.16, 1000);
           if (e.friendly) {
             // Team-up: eating your own teammate. Allowed, but nobody is proud of it.
             callout('Friendly fire!', 'Stabbed in the back!');
@@ -726,6 +734,7 @@ export function gameScreen(root: HTMLElement): () => void {
           burst(at, e.color);
           burst(at, 'gold');
           shockwave(at, e.color);
+          stage.zoom(at[0], at[1], 1.1, 800);
           // It made it: the token swells with pride for a moment.
           const arrived = tokens.get(e.color, e.tokenId);
           if (arrived && !reducedMotion()) {
@@ -887,11 +896,15 @@ export function gameScreen(root: HTMLElement): () => void {
   /** Power ups and the golden token: once per game, at the start, what is different. */
   const rulesTold = new Set<string>();
   function announceRules(): void {
-    if (!gs || gs.finished || rulesTold.has(gs.id) || (!gs.powerUps && !gs.golden)) return;
+    if (!gs || gs.finished || rulesTold.has(gs.id) || (!gs.powerUps && !gs.golden && !gs.portals)) return;
     rulesTold.add(gs.id);
     // Only at the start of a game (not when coming back to one halfway through).
     if (gs.version > 3) return;
-    const parts = [gs.powerUps ? '⚡ Power ups: land on a power-up on a star to get its power' : '', gs.golden ? `${GOLDEN_INFO.icon} Your crowned token leaves base on any roll` : ''].filter(Boolean);
+    const parts = [
+      gs.powerUps ? '⚡ Power ups: land on a power-up on a star to get its power' : '',
+      gs.golden ? `${GOLDEN_INFO.icon} Your crowned token leaves base on any roll` : '',
+      gs.portals ? '🌀 Portals: stop on a swirl and you come out at its twin' : '',
+    ].filter(Boolean);
     toast(parts.join(' · '), 'info', 8000);
   }
 
@@ -916,7 +929,7 @@ export function gameScreen(root: HTMLElement): () => void {
         <b>Wildcard entry</b>
         <small><span class="fb-name n-${color}">${color === me ? 'You' : esc(seatName(color))}</span> ${color === me ? 'are back for more!' : 'is back for more · beware!'}</small>
       </div>`);
-    fx.appendChild(banner);
+    hud.appendChild(banner);
     setTimeout(() => banner.remove(), atTempo(WILDCARD_MS));
     play('wildcard');
     vibrate([40, 60, 40, 60, 160]);
@@ -949,11 +962,7 @@ export function gameScreen(root: HTMLElement): () => void {
     await sleep(450);
   }
 
-  /** A short jolt through the whole board, `px` deep. */
-  function jolt(px: number): void {
-    if (reducedMotion()) return;
-    board.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${px}px)` }, { transform: `translateY(${-px * 0.6}px)` }, { transform: 'translateY(0)' }], { duration: 260 });
-  }
+  const jolt = (px: number, ms?: number) => stage.jolt(px, ms);
 
   function shockwave(cell: readonly [number, number], color: Color): void {
     const w = el(`<div class="shockwave t-${color}" style="left:${((cell[0] + 0.5) / geo.w) * 100}%;top:${((cell[1] + 0.5) / geo.h) * 100}%"></div>`);
@@ -975,97 +984,23 @@ export function gameScreen(root: HTMLElement): () => void {
     for (const chip of root.querySelectorAll<HTMLElement>('.pchip')) {
       const color = chip.dataset.color as Color;
       const seat = gs!.seats.find((s) => s.color === color);
-      if (!seat) {
-        chip.className = 'pchip pchip-empty';
-        setHtml(chip, '');
-        continue;
-      }
-      const rank = gs!.ranks.indexOf(color);
-      const active = !gs!.finished && current().color === color;
-      const homeCount = gs!.tokens[color].filter((p) => p === geo.home).length;
-      const timed = active && gs!.turn.deadline > 0;
-      chip.className = `pchip p-${color}${active ? ' active' : ''}${timed ? ' timed' : ''}${seat.connected ? '' : ' offline'}`;
-      // Tap and hold on another player's card: their volume, for us only (volumeBubble.ts).
-      if (seat.controller === 'human' && canAdjust(seat.userId)) {
-        chip.classList.add('holdable');
-        chip.tabIndex = 0;
-        chip.setAttribute('role', 'button');
-        chip.setAttribute('aria-haspopup', 'true');
-        // The card keeps reading as its own content (name, homes, ping, turn); the hint is only a description.
-        chip.setAttribute('aria-describedby', `pvh-${color}`);
-      } else {
-        for (const a of ['tabindex', 'role', 'aria-haspopup', 'aria-describedby']) chip.removeAttribute(a);
-      }
-      // Built once; afterwards only the parts that changed are touched, since pings and voice
-      // changes redraw the chips every few seconds.
-      setHtml(
+      const partner = gs!.teams && seat ? TEAMMATE[color] : undefined;
+      paintSeatChip(
         chip,
-        '<span class="pchip-icon"><span class="pchip-dot"></span><span class="pchip-mate" hidden></span><span class="pchip-ping"></span></span>' +
-          '<span class="pchip-text"><span class="pchip-name"><span class="pn"></span><span class="pchip-sig"></span></span><span class="pchip-sub"></span></span>' +
-          '<span class="pchip-timer"><i></i></span>' +
-          `<span class="sr-only" id="pvh-${color}" aria-hidden="true"></span>`,
+        color,
+        seat,
+        seat
+          ? {
+              active: !gs!.finished && current().color === color,
+              deadline: gs!.turn.deadline,
+              serverNow: gs!.serverNow,
+              sub: chipStatus(seat, gs!.ranks.indexOf(color), gs!.tokens[color].filter((p) => p === geo.home).length),
+              me: myId,
+              mate: partner && { color: partner, name: seatName(partner) },
+            }
+          : null,
       );
-      $(chip, '.sr-only').textContent = chip.classList.contains('holdable') ? `Voice volume ${volumeText(volumeOf(seat.userId))}. Hold or press Enter to change it, for you only.` : '';
-      const dot = $(chip, '.pchip-dot');
-      setHtml(dot, seat.controller !== 'human' ? '🤖' : esc(avatarFace(seat.avatar, seat.username)));
-      dot.classList.toggle('has-avatar', seat.controller === 'human' && Boolean(seat.avatar));
-      // Talking rings (talkUi.ts) for anyone in the voice chat.
-      if (seat.userId !== null && seat.controller !== 'bot') dot.dataset.talk = String(seat.userId);
-      else delete dot.dataset.talk;
-      setHtml($(chip, '.pchip-ping'), pingText(seat.userId));
-      // Team-up: a small dot in the partner's colour on the avatar.
-      const mate = $(chip, '.pchip-mate');
-      mate.hidden = !gs!.teams;
-      if (gs!.teams) {
-        mate.className = `pchip-mate m-${TEAMMATE[color]}`;
-        mate.title = `Teammate: ${seatName(TEAMMATE[color]!)}`;
-      }
-      // Name and mic badge apart from the signal bars, which change with every ping.
-      setHtml($(chip, '.pn'), `<span class="pn-name">${esc(seat.username)}</span>${seat.userId === myId ? ' <em>you</em>' : ''}${voiceBadge(seat.userId)}`);
-      setHtml($(chip, '.pchip-sig'), signalBars(seat.userId));
-      setHtml($(chip, '.pchip-sub'), chipStatus(seat, rank, homeCount));
-      // The timer bar restarts only for a new deadline, not on every redraw.
-      const bar = $(chip, '.pchip-timer i');
-      const timerKey = timed ? String(gs!.turn.deadline) : '';
-      if (bar.dataset.deadline !== timerKey) {
-        bar.dataset.deadline = timerKey;
-        bar.getAnimations().forEach((a) => a.cancel());
-        if (timed) {
-          const total = Math.max(1, (gs!.turn.deadline - gs!.serverNow) || 1);
-          // By the server's clock as measured when its messages arrived (clock.ts): this state may
-          // have waited behind an animation, or in the store while another screen was showing.
-          const remaining = Math.max(0, gs!.turn.deadline - serverTime());
-          bar.animate([{ transform: `scaleX(${Math.min(1, remaining / total)})` }, { transform: 'scaleX(0)' }], { duration: remaining, fill: 'forwards' });
-          // Running out: the bar blinks for the last stretch (5 s of a long turn, less of a short one).
-          const urgent = Math.min(5000, total * 0.3);
-          if (!reducedMotion() && remaining > 0) {
-            bar.animate([{ opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }], { duration: 500, iterations: Math.max(1, Math.ceil(Math.min(urgent, remaining) / 500)), delay: Math.max(0, remaining - urgent) });
-          }
-        }
-      }
     }
-  }
-
-  // ---------- voice chat (lobby-wide; see voiceUi.ts) ----------
-
-  function voiceMenu(body: HTMLElement, close: () => void): void {
-    const section = el(`
-      <div class="menu-section">
-        <div class="menu-heading">Voice chat</div>
-        <div class="menu-row" id="vm-actions"></div>
-      </div>`);
-    if (voice.enabled && voice.joined && voice.micAvailable) {
-      const b = el<HTMLButtonElement>(`<button class="btn btn-small btn-ghost">${voice.muted ? `${ICONS.mic} Unmute myself` : `${ICONS.micOff} Mute myself`}</button>`);
-      b.onclick = () => {
-        close();
-        void voice.setMuted(!voice.muted);
-      };
-      $(section, '#vm-actions').appendChild(b);
-    } else {
-      $(section, '#vm-actions').remove();
-    }
-    section.appendChild(voicePanel().el);
-    body.appendChild(section);
   }
 
   /**
@@ -1167,7 +1102,7 @@ export function gameScreen(root: HTMLElement): () => void {
 
     const banner = $(root, '#banner');
     banner.className = `turn-banner b-${seat.color}${isMyTurn() ? ' tb-mine' : ''}`;
-    setHtml(banner, gs.finished ? 'Game over' : `<span class="dot"></span><span class="tb-text">${isMyTurn() ? 'Your turn' : `${esc(seat.username)}'s turn`}</span>`);
+    setHtml(banner, gs.finished ? 'Game over' : `<span class="dot"></span><span class="tb-text">${isMyTurn() ? 'Your turn' : `${esc(seat.username)}<span class="tb-s">'s turn</span>`}</span>`);
     // The turn passed on: the banner pops, so a glance at the top of the screen catches it.
     const turnKey = gs.finished ? 'over' : seat.color;
     if (banner.dataset.turn !== turnKey) {
@@ -1204,7 +1139,7 @@ export function gameScreen(root: HTMLElement): () => void {
         <b>First blood</b>
         <small>${name(killer)} <span class="fb-arrow">⚔</span> ${name(victim)}</small>
       </div>`);
-    fx.appendChild(banner);
+    hud.appendChild(banner);
     play('firstBlood');
     vibrate([60, 40, 120]);
     await sleep(FIRST_BLOOD_MS);
@@ -1219,8 +1154,8 @@ export function gameScreen(root: HTMLElement): () => void {
     const ms = opts.ms ?? 1300;
     const long = ms > 1300;
     const c = el(`<div class="callout${long ? ' callout-long' : ''}" style="--callout-ms:${ms}ms"><b>${esc(title)}</b><small>${esc(sub)}</small></div>`);
-    fx.querySelectorAll('.callout-long').forEach((x) => x.remove());
-    fx.appendChild(c);
+    hud.querySelectorAll('.callout-long').forEach((x) => x.remove());
+    hud.appendChild(c);
     setTimeout(() => c.remove(), ms);
   }
 
@@ -1235,7 +1170,7 @@ export function gameScreen(root: HTMLElement): () => void {
     lastReaction[kind] = r.anim;
     token.querySelector('.tok-emoji')?.remove();
     const face = el(`<span class="tok-emoji r-${r.anim}" aria-hidden="true">${r.face}</span>`);
-    token.appendChild(face);
+    (token.querySelector('.tok-stand') ?? token).appendChild(face);
     token.classList.add('shows-emoji');
     setTimeout(() => {
       face.remove();
@@ -1314,11 +1249,7 @@ export function gameScreen(root: HTMLElement): () => void {
   function heavyLanding(cell: readonly [number, number], kills: number): void {
     const k = moustacheLevel(kills);
     if (!k || reducedMotion()) return;
-    const amp = 1.8 + 0.9 * k;
-    board.animate(
-      [{ transform: 'translateY(0)' }, { transform: `translateY(${amp}px)` }, { transform: `translateY(${-amp * 0.5}px)` }, { transform: `translateY(${amp * 0.2}px)` }, { transform: 'translateY(0)' }],
-      { duration: 200 + 35 * k },
-    );
+    jolt(1.8 + 0.9 * k, 200 + 35 * k);
     if (k < 2) return;
     const left = ((cell[0] + 0.5) / geo.w) * 100;
     const top = ((cell[1] + 0.85) / geo.h) * 100;
@@ -1337,7 +1268,7 @@ export function gameScreen(root: HTMLElement): () => void {
     }
   }
 
-  function burst(cell: readonly [number, number], color: Color | 'gold' | 'shield'): void {
+  function burst(cell: readonly [number, number], color: Color | 'gold' | 'shield' | 'portal'): void {
     const b = el(`<div class="burst t-${color}" style="left:${((cell[0] + 0.5) / geo.w) * 100}%;top:${((cell[1] + 0.5) / geo.h) * 100}%">${'<i></i>'.repeat(8)}</div>`);
     fx.appendChild(b);
     setTimeout(() => b.remove(), 900);
@@ -1368,66 +1299,26 @@ export function gameScreen(root: HTMLElement): () => void {
   }
 
   function openMenu(): void {
-    const body = el(`<div class="menu-list"></div>`);
-    const m = modal({ title: 'Game menu', body, actions: [{ label: 'Close' }] });
-    const item = (label: string, fn: () => void) => {
-      const b = el<HTMLButtonElement>(`<button class="menu-item">${label}</button>`);
-      b.onclick = () => {
-        m.close();
-        fn();
-      };
-      body.appendChild(b);
-    };
-    if (state.lobby) voiceMenu(body, m.close);
-    if (canFullscreen() && !isFullscreen()) item('⛶ Fullscreen', () => void enterFullscreen());
-    item('🏠 Back to home (game keeps running)', () => go('home'));
-    // The host can ask everyone playing to abandon the game.
-    if (state.lobby?.hostId === state.user?.id && !gs!.finished && !state.abandonVote) {
-      item('🗳️ Vote to abandon the game', async () => {
-        const players = gs!.seats.filter((s) => s.userId !== null).length;
-        const ask = players > 1 ? `Everyone playing is asked. If all ${players} say yes, the game` : 'You are the only person playing, so the game';
-        if (!(await confirmDialog('Abandon the game?', `${ask} stops with no winner, nobody's stats change, and it isn't kept in the match history.`, '🗳️ Start the vote'))) return;
-        const r = await emit('game:abandonVote', { gameId: gs!.id });
-        if (!r.ok) showError(r.error);
-      });
-    }
-    if (!mySeat()) {
-      item('🚪 Stop watching (leave the lobby)', async () => {
-        markLeaving();
-        const r = await emit('lobby:leave', {});
-        if (!r.ok) showError(r.error);
-        update({ game: null });
-        go('home');
-      });
-    } else if (!gs!.finished) {
-      const mine = mySeat()!;
+    const mine = mySeat();
+    const extra: [string, () => void][] = [];
+    if (mine) {
       // A test aid for admins only: nobody else's menu has it, and nobody else is told it was used.
-      if (state.isAdmin) item(`🎲 Next roll: ${forcedNow() ?? 'normal'}`, () => openRollPicker());
+      if (state.isAdmin) extra.push([`🎲 Next roll: ${forcedNow() ?? 'normal'}`, () => openRollPicker()]);
       const spare = respawnable(gs!, mine.color).length;
-      if (spare) item(`🃏 Wildcard entry (${spare} at home)`, () => openWildcard());
-      if (!gs!.surrendered?.includes(mine.color) && !gs!.ranks.includes(mine.color)) {
-        item('🏳️ Surrender', async () => {
-          const others = gs!.seats.filter((s) => s.color !== mine.color && !gs!.ranks.includes(s.color) && !gs!.surrendered?.includes(s.color)).length;
-          const foes = gs!.seats.filter((s) => s.color !== mine.color && s.color !== TEAMMATE[mine.color]).map((s) => s.username);
-          const what = gs!.teams
-            ? `Your team concedes: the match ends now and ${foes.join(' & ')} win.`
-            : others <= 1
-              ? 'The match ends now and the others win.'
-              : 'You finish below everyone still playing, your tokens go back to base, and you can watch the rest.';
-          if (!(await confirmDialog('Surrender?', what, '🏳️ Surrender', true))) return;
-          const r = await emit('game:surrender', { gameId: gs!.id, actionId: uuid() });
-          if (!r.ok) showError(r.error);
-        });
-      }
-      item('🚪 Leave game for good', async () => {
-        if (!(await confirmDialog('Leave the game?', 'A bot will play your seat until the end. You cannot come back to this game.', 'Leave', true))) return;
-        markLeaving();
-        const r = await emit('lobby:leave', {});
-        if (!r.ok) showError(r.error);
-        update({ game: null });
-        go('home');
-      });
+      if (spare) extra.push([`🃏 Wildcard entry (${spare} at home)`, () => openWildcard()]);
     }
+    openGameMenu({ game: 'ludo', gameId: gs!.id, finished: gs!.finished, seats: gs!.seats, mine, extra, surrender: mine ? surrenderText(mine) : null });
+  }
+
+  /** What giving up would mean for me now; null when I already gave up or have all four home. */
+  function surrenderText(mine: Seat): string | null {
+    if (gs!.surrendered?.includes(mine.color) || gs!.ranks.includes(mine.color)) return null;
+    if (gs!.teams) {
+      const foes = gs!.seats.filter((s) => s.color !== mine.color && s.color !== TEAMMATE[mine.color]).map((s) => s.username);
+      return `Your team concedes: the match ends now and ${foes.join(' & ')} win.`;
+    }
+    const others = gs!.seats.filter((s) => s.color !== mine.color && !gs!.ranks.includes(s.color) && !gs!.surrendered?.includes(s.color)).length;
+    return others <= 1 ? 'The match ends now and the others win.' : 'You finish below everyone still playing, your tokens go back to base, and you can watch the rest.';
   }
 
   /**
@@ -1442,6 +1333,16 @@ export function gameScreen(root: HTMLElement): () => void {
   }
 
   installMoustacheDefs();
+  installPawnDefs();
+  const emotes = new Emotes({
+    root,
+    gameId: () => gs!.id,
+    seats: () => gs!.seats,
+    mine: () => mySeat()?.color,
+    chip: (color) => root.querySelector<HTMLElement>(`.pchip[data-color=${color}]`),
+  });
+  $(root, '#emote').onclick = () => emotes.toggle();
+  setEmoteHandler((e) => e.gameId === gs?.id && emotes.show(e));
   setGameHandler(onUpdate);
   setRollHandler(onRoll);
   renderAll();
@@ -1453,52 +1354,9 @@ export function gameScreen(root: HTMLElement): () => void {
     if (gs && !destroyed) renderChips();
   };
   const offVoice = voice.onChange(repaintVoice);
-  /**
-   * A vote to abandon the game: a bar under the top for everyone in the game, with who asked, who
-   * said yes so far and the time left; Yes and No for a player who hasn't answered.
-   */
-  const voteBar = $(root, '#vote-bar');
-  let voteTick: ReturnType<typeof setInterval> | null = null;
-  const paintVote = () => {
-    const v = state.abandonVote;
-    if (!v || v.gameId !== gs?.id) {
-      voteBar.hidden = true;
-      if (voteTick) clearInterval(voteTick);
-      voteTick = null;
-      return;
-    }
-    const me = state.user?.id;
-    const mine = v.voters.find((x) => x.userId === me);
-    const yes = v.voters.filter((x) => x.vote === true).length;
-    const left = Math.max(0, Math.ceil((v.endsAt - serverTime()) / 1000));
-    const who = v.startedBy === me ? 'You want' : `${esc(v.startedByName)} wants`;
-    const html = `
-      <div class="vote-text"><b>🗳️ ${who} to abandon the game</b><small>No winner, not in the match history · ${yes}/${v.voters.length} yes · ${left}s</small></div>
-      <div class="vote-who">${v.voters.map((x) => `<span class="vote-chip ${x.vote === true ? 'yes' : x.vote === false ? 'no' : 'wait'}" title="${esc(x.username)}">${x.vote === true ? '✓' : x.vote === false ? '✗' : '…'} ${esc(x.username)}</span>`).join('')}</div>
-      ${mine && mine.vote === null ? '<div class="vote-actions"><button class="btn btn-danger" id="vote-yes">Yes, abandon</button><button class="btn btn-ghost" id="vote-no">No, play on</button></div>' : ''}`;
-    if (voteBar.dataset.html !== html) {
-      voteBar.dataset.html = html;
-      voteBar.innerHTML = html;
-      const answer = (yes: boolean) => async () => {
-        const r = await emit('game:abandonAnswer', { gameId: v.gameId, yes });
-        if (!r.ok) showError(r.error);
-      };
-      voteBar.querySelector<HTMLButtonElement>('#vote-yes')?.addEventListener('click', answer(true));
-      voteBar.querySelector<HTMLButtonElement>('#vote-no')?.addEventListener('click', answer(false));
-    }
-    if (voteBar.hidden) {
-      voteBar.hidden = false;
-      if (mine && mine.vote === null) {
-        play('tap');
-        vibrate([30, 60, 30]);
-      }
-    }
-    voteTick ??= setInterval(paintVote, 1000);
-  };
-  paintVote();
+  const offVote = bindVoteBar($(root, '#vote-bar'), () => gs?.id);
 
   const offStore = subscribe((changed) => {
-    if (changed.includes('abandonVote')) paintVote();
     if (changed.includes('voice') || changed.includes('net')) repaintVoice();
     if (changed.includes('forcedRoll') || changed.includes('isAdmin')) paintArmed();
   });
@@ -1523,10 +1381,12 @@ export function gameScreen(root: HTMLElement): () => void {
     setTempo(1);
     setGameHandler(null);
     setRollHandler(null);
-    ro.disconnect();
+    setEmoteHandler(null);
+    emotes.destroy();
+    stage.destroy();
     offVoice();
     offStore();
-    if (voteTick) clearInterval(voteTick);
+    offVote();
     offFs();
     offMute();
   };

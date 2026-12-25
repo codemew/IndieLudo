@@ -60,6 +60,8 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE users ADD COLUMN show_device INTEGER NOT NULL DEFAULT 1;`,
   // The match history lists finished games newest first.
   `CREATE INDEX games_history ON games (finished, updated_at);`,
+  // Which game a saved game is (shared/games.ts): everything saved before there were others is Ludo.
+  `ALTER TABLE games ADD COLUMN kind TEXT NOT NULL DEFAULT 'ludo';`,
 ];
 
 export function openDb(path: string): DB {

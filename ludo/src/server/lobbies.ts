@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 import { boardOf, BOARD_SIZES, type BoardSize } from '../shared/board.js';
 import { MAX_SEATS, MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, SWAP_REQUEST_MS, type AdminLobby, type Color, type LobbyMember, type LobbySpectator, type LobbyStatus, type LobbySummary, type PublicLobby, type SwapEnd, type SwapRequest } from '../shared/types.js';
 import { humanIds } from '../shared/lobbyPeople.js';
+import { isGameKind, type GameKind, type TableKind } from '../shared/games.js';
+import { ROUND_CHOICES, type BusinessRules } from '../shared/business.js';
+import type { LobbyRules } from '../shared/protocol.js';
+import type { SnakesRules } from '../shared/snakes.js';
+import { DEFAULT_BUSINESS_RULES, DEFAULT_SNAKES_RULES } from '../shared/tables.js';
 import type { DB } from './db.js';
 import { AppError } from './errors.js';
 
@@ -29,9 +34,20 @@ export interface Lobby {
   powerUps?: boolean;
   /** Golden token in the next game (an optional rule). */
   golden?: boolean;
+  /** Portals in the next game (an optional rule). */
+  portals?: boolean;
   /** Seconds to pick a token after rolling in the next game; absent: the server's setting. */
   moveSeconds?: number;
+  /** The game the lobby plays next; absent: Ludo. Each game's own rules are kept while the host looks at another. */
+  game?: GameKind;
+  snakes?: SnakesRules;
+  business?: BusinessRules;
 }
+
+export const gameOf = (l: Pick<Lobby, 'game'>): GameKind => l.game ?? 'ludo';
+/** The rules the lobby's next game of Snakes & Ladders or Business is played by: the host's, over the usual ones. */
+export const snakesRulesOf = (l: Pick<Lobby, 'snakes'>): SnakesRules => ({ ...DEFAULT_SNAKES_RULES, ...l.snakes });
+export const businessRulesOf = (l: Pick<Lobby, 'business'>): BusinessRules => ({ ...DEFAULT_BUSINESS_RULES, ...l.business });
 
 /** `{ avatar }` for a member or spectator, or nothing when there is none (keeps saved lobbies small). */
 const avatarOf = (who: { avatar?: string }): { avatar?: string } => (who.avatar ? { avatar: who.avatar } : {});
@@ -160,11 +176,12 @@ export class LobbyManager {
         status: l.status,
         players: l.members.length,
         watching: l.spectators.length,
-        teams: Boolean(l.teams),
-        share: Boolean(l.teams && l.share),
+        teams: this.teamsOn(l),
+        share: Boolean(this.teamsOn(l) && l.share),
         size: sizeOf(l),
-        ...(l.powerUps && { powerUps: true }),
-        ...(l.golden && { golden: true }),
+        ...(gameOf(l) === 'ludo'
+          ? { ...(l.powerUps && { powerUps: true }), ...(l.golden && { golden: true }), ...(l.portals && { portals: true }) }
+          : { game: gameOf(l) as TableKind }),
       }));
   }
 
@@ -198,15 +215,25 @@ export class LobbyManager {
       powerUps: Boolean(l.powerUps),
       moveSeconds: this.moveSecondsOf(l),
       golden: Boolean(l.golden),
+      portals: Boolean(l.portals),
+      game: gameOf(l),
+      snakes: snakesRulesOf(l),
+      business: businessRulesOf(l),
     };
   }
 
-  create(user: LobbyUser, input: { createPassword: string; name: string; password: string }): Lobby {
+  /** Team-up is Ludo's: the choice is kept, but doesn't count, while the lobby plays something else. */
+  private teamsOn(l: Lobby): boolean {
+    return Boolean(l.teams) && gameOf(l) === 'ludo';
+  }
+
+  create(user: LobbyUser, input: { createPassword: string; name: string; password: string; game?: string }): Lobby {
     const gate = this.opts.createGate;
     if (gate ? !gate.allow(user.id, input.createPassword) : !safeEqual(input.createPassword, this.opts.lobbyCreatePassword)) throw new AppError('WRONG_CREATE_PASSWORD', 403);
     const name = input.name.trim();
     if (!name || name.length > 32) throw new AppError('INVALID_NAME');
     if (!input.password) throw new AppError('PASSWORD_REQUIRED');
+    if (input.game !== undefined && !isGameKind(input.game)) throw new AppError('BAD_PAYLOAD');
     if (this.lobbies.size >= this.opts.maxLobbies) throw new AppError('TOO_MANY_LOBBIES', 503);
     this.leaveWaitingLobby(user.id);
     const lobby: Lobby = {
@@ -220,6 +247,7 @@ export class LobbyManager {
       gameId: null,
       createdAt: this.now(),
       allOfflineSince: null,
+      ...(input.game && { game: input.game as GameKind }),
     };
     this.lobbies.set(lobby.id, lobby);
     this.byUser.set(user.id, lobby.id);
@@ -397,6 +425,17 @@ export class LobbyManager {
     return lobby;
   }
 
+  /** Host: which game the lobby plays next. Everyone keeps their seat and colour; their "ready" is cleared. */
+  setGame(userId: number, game: string): Lobby {
+    const lobby = this.hostLobby(userId);
+    if (!isGameKind(game)) throw new AppError('BAD_PAYLOAD');
+    if (gameOf(lobby) === game) return lobby;
+    lobby.game = game;
+    for (const m of lobby.members) m.ready = m.isBot;
+    this.changed(lobby);
+    return lobby;
+  }
+
   /**
    * Host: Classic or Team-up for the next game. Everyone else's "ready" is cleared, since the
    * game they said yes to has changed.
@@ -426,26 +465,26 @@ export class LobbyManager {
   }
 
   /**
-   * Host: the optional rules for the next game, power ups and golden token (either or both, in any
-   * mode and on any board). Everyone else's "ready" is cleared, as for the mode.
+   * Host: the optional rules for the next game (any of them, in any mode and on any board), each
+   * game's own. Everyone else's "ready" is cleared, as for the mode.
    */
-  setRules(userId: number, rules: { powerUps?: boolean; golden?: boolean; moveSeconds?: number }): Lobby {
+  setRules(userId: number, rules: LobbyRules): Lobby {
     const lobby = this.hostLobby(userId);
     if (rules.moveSeconds !== undefined && !(Number.isInteger(rules.moveSeconds) && rules.moveSeconds >= MOVE_SECONDS_MIN && rules.moveSeconds <= MOVE_SECONDS_MAX)) {
       throw new AppError('BAD_MOVE_TIME');
     }
-    const next = { powerUps: rules.powerUps ?? Boolean(lobby.powerUps), golden: rules.golden ?? Boolean(lobby.golden), moveSeconds: rules.moveSeconds ?? this.moveSecondsOf(lobby) };
-    if (next.powerUps === Boolean(lobby.powerUps) && next.golden === Boolean(lobby.golden) && next.moveSeconds === this.moveSecondsOf(lobby)) return lobby;
+    if (rules.rounds !== undefined && !(ROUND_CHOICES as readonly number[]).includes(rules.rounds)) throw new AppError('BAD_PAYLOAD');
+    const rulesNow = () => JSON.stringify([Boolean(lobby.powerUps), Boolean(lobby.golden), Boolean(lobby.portals), snakesRulesOf(lobby), businessRulesOf(lobby)]);
+    const before = rulesNow();
+    const secondsBefore = this.moveSecondsOf(lobby);
+    for (const key of ['powerUps', 'golden', 'portals'] as const) if (rules[key] !== undefined) lobby[key] = rules[key];
+    for (const key of ['freshBoard', 'surprises', 'bumps', 'pickDie'] as const) if (rules[key] !== undefined) lobby.snakes = { ...lobby.snakes, [key]: rules[key] };
+    for (const key of ['auctions', 'jackpot', 'rounds'] as const) if (rules[key] !== undefined) lobby.business = { ...lobby.business, [key]: rules[key] };
+    if (rules.moveSeconds !== undefined) lobby.moveSeconds = rules.moveSeconds;
     // The move time is only a pace: changing it alone doesn't make everyone ready again.
-    const rulesChanged = next.powerUps !== Boolean(lobby.powerUps) || next.golden !== Boolean(lobby.golden);
-    lobby.powerUps = next.powerUps;
-    lobby.golden = next.golden;
-    lobby.moveSeconds = next.moveSeconds;
-    if (!rulesChanged) {
-      this.changed(lobby);
-      return lobby;
-    }
-    for (const m of lobby.members) m.ready = m.isBot;
+    const rulesChanged = rulesNow() !== before;
+    if (!rulesChanged && this.moveSecondsOf(lobby) === secondsBefore) return lobby;
+    if (rulesChanged) for (const m of lobby.members) m.ready = m.isBot;
     this.changed(lobby);
     return lobby;
   }
@@ -522,7 +561,7 @@ export class LobbyManager {
   checkStart(userId: number): Lobby {
     const lobby = this.hostLobby(userId);
     if (lobby.members.length < 2) throw new AppError('NOT_ENOUGH_PLAYERS');
-    if (lobby.teams && (sizeOf(lobby) !== 4 || lobby.members.length < 4)) throw new AppError('TEAMS_NEED_FOUR');
+    if (this.teamsOn(lobby) && (sizeOf(lobby) !== 4 || lobby.members.length < 4)) throw new AppError('TEAMS_NEED_FOUR');
     // The host starting the game counts as being ready.
     if (lobby.members.some((m) => !m.isBot && m.userId !== lobby.hostId && !m.ready)) throw new AppError('NOT_ALL_READY');
     return lobby;

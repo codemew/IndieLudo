@@ -1,5 +1,8 @@
 import type { LocalRoute } from './ice.js';
 import type { NetStats } from './net.js';
+import type { EmoteId } from './emotes.js';
+import type { GameKind } from './games.js';
+import type { PublicTable, TableEvent } from './tables.js';
 import type { AbandonVote, AbandonVoteEnd, Color, GameEvent, LobbySummary, OnlineUser, PublicGameState, PublicLobby, SwapEnd, SwapRequest, Turn, VoiceSlot, VoiceState } from './types.js';
 import { ALL_COLORS, MAX_VOICE_PEERS } from './types.js';
 
@@ -20,6 +23,50 @@ export interface MoveIntent extends RollIntent {
   back?: boolean;
 }
 
+/** What a player does in Snakes & Ladders or Business: `act`, with whatever that act needs (tableGames.ts checks). */
+export interface TableIntent extends RollIntent {
+  act: string;
+  /** Which of the two dice (pick). */
+  index?: number;
+  /** The square to build on, sell from, mortgage or pay back. */
+  square?: number;
+  /** A bid. */
+  amount?: number;
+  /** An offer: to whom, squares and money given and wanted. */
+  to?: Color;
+  give?: number[];
+  want?: number[];
+  giveCash?: number;
+  wantCash?: number;
+}
+
+/** The optional rules the host can change; each game reads its own. */
+export interface LobbyRules {
+  powerUps?: boolean;
+  golden?: boolean;
+  portals?: boolean;
+  moveSeconds?: number;
+  freshBoard?: boolean;
+  surprises?: boolean;
+  bumps?: boolean;
+  pickDie?: boolean;
+  auctions?: boolean;
+  jackpot?: boolean;
+  /** 0: the last one standing wins. */
+  rounds?: number;
+}
+
+/** Someone reacted, or threw something at a player (`to`). */
+export interface Emote {
+  gameId: string;
+  from: number;
+  name: string;
+  /** Their seat; null for someone watching. */
+  color: Color | null;
+  emote: EmoteId;
+  to?: Color;
+}
+
 export interface ClientToServer {
   'lobby:list': (p: Record<string, never>, ack: (r: Ack<LobbySummary[]>) => void) => void;
   /** Who is online now (the Users tab); changes also arrive as `users:online`. */
@@ -28,7 +75,7 @@ export interface ClientToServer {
   'device:info': (p: DeviceInfo, ack: (r: Ack) => void) => void;
   /** "Are you still there?" from the phone, after a network change: answered at once. */
   'net:probe': (p: Record<string, never>, ack: (r: Ack) => void) => void;
-  'lobby:create': (p: { createPassword: string; name: string; password: string }, ack: (r: Ack<PublicLobby>) => void) => void;
+  'lobby:create': (p: { createPassword: string; name: string; password: string; game?: GameKind }, ack: (r: Ack<PublicLobby>) => void) => void;
   /** `watch`: join without a seat, to watch (the only way into a lobby whose game is running, or whose seats are full). */
   'lobby:join': (p: { lobbyId: string; password: string; watch?: boolean }, ack: (r: Ack<PublicLobby>) => void) => void;
   'lobby:leave': (p: Record<string, never>, ack: (r: Ack) => void) => void;
@@ -55,14 +102,16 @@ export interface ClientToServer {
   'lobby:mode': (p: { teams: boolean }, ack: (r: Ack) => void) => void;
   /** Host: Team-up with turn sharing on or off (partners may move each other's tokens). */
   'lobby:share': (p: { share: boolean }, ack: (r: Ack) => void) => void;
+  /** Host: which game the lobby plays next. */
+  'lobby:game': (p: { game: GameKind }, ack: (r: Ack) => void) => void;
   /** Host: 4, 5 or 6 seats (the board for the next game). */
   'lobby:size': (p: { size: number }, ack: (r: Ack) => void) => void;
   /** Host: ask everyone playing whether to abandon the game (no winner, no match history). */
   'game:abandonVote': (p: { gameId: string }, ack: (r: Ack) => void) => void;
   /** A player answers the vote to abandon. */
   'game:abandonAnswer': (p: { gameId: string; yes: boolean }, ack: (r: Ack) => void) => void;
-  /** Host: the optional rules power ups and golden token on or off for the next game (either or both). */
-  'lobby:rules': (p: { powerUps?: boolean; golden?: boolean; moveSeconds?: number }, ack: (r: Ack) => void) => void;
+  /** Host: the optional rules for the next game, one or more at a time. */
+  'lobby:rules': (p: LobbyRules, ack: (r: Ack) => void) => void;
   'game:roll': (p: RollIntent, ack: (r: Ack) => void) => void;
   'game:move': (p: MoveIntent, ack: (r: Ack) => void) => void;
   /** Admins only (a test aid): the next roll of my seat comes up `value` (1 to 6; 0 = back to chance). */
@@ -73,6 +122,11 @@ export interface ClientToServer {
   'game:surrender': (p: { gameId: string; actionId: string }, ack: (r: Ack) => void) => void;
   /** A wildcard entry: send home tokens (`tokens`, a bitmask of token ids) back to base. */
   'game:respawn': (p: { gameId: string; actionId: string; tokens: number }, ack: (r: Ack) => void) => void;
+  /** Snakes & Ladders and Business: roll, buy, bid, build… */
+  'table:act': (p: TableIntent, ack: (r: Ack) => void) => void;
+  'table:resume': (p: { gameId: string }, ack: (r: Ack<PublicTable>) => void) => void;
+  /** A reaction, or something thrown at a player (`to`). Anyone in the game or watching it. */
+  'game:emote': (p: { gameId: string; emote: string; to?: Color }, ack: (r: Ack) => void) => void;
   'voice:get': (p: { lobbyId: string }, ack: (r: Ack<VoiceState>) => void) => void;
   'voice:join': (p: { lobbyId: string }, ack: (r: Ack<VoiceJoined>) => void) => void;
   'voice:leave': (p: { lobbyId: string }, ack: (r: Ack) => void) => void;
@@ -180,6 +234,14 @@ export interface Hello {
   user: { id: number; username: string; avatar?: string; canCreate?: boolean };
   lobby: PublicLobby | null;
   game: PublicGameState | null;
+  /** The game of Snakes & Ladders or Business this phone is in. */
+  table?: PublicTable | null;
+}
+
+export interface TableUpdate {
+  state: PublicTable;
+  /** Absent for plain resyncs, which the client renders without animation. */
+  events?: TableEvent[];
 }
 
 export interface GameUpdate {
@@ -221,6 +283,8 @@ export interface ServerToClient {
   'lobby:closed': (info: { byAdmin: boolean; byHost?: boolean }) => void;
   'game:state': (u: GameUpdate) => void;
   'game:roll': (u: RollUpdate) => void;
+  'table:state': (u: TableUpdate) => void;
+  'game:emote': (e: Emote) => void;
   /** To an admin's own phone only: the forced roll that was set (or is used up: null). */
   'game:forced': (u: { gameId: string; value: number | null }) => void;
   'session:revoked': () => void;
@@ -237,8 +301,9 @@ export interface ServerToClient {
   'voice:sfuGone': (s: { lobbyId: string }) => void;
 }
 
-type FieldType = 'string' | 'int' | 'bool' | 'color';
-export type Schema = Record<string, { type: FieldType; max?: number; min?: number; optional?: boolean }>;
+type FieldType = 'string' | 'int' | 'bool' | 'color' | 'ints';
+/** `max`/`min`: a string's length, a number's value; for a list of numbers (`ints`) each one's value, with `count` how many at most. */
+export type Schema = Record<string, { type: FieldType; max?: number; min?: number; count?: number; optional?: boolean }>;
 
 const COLOR_SET = new Set<string>(ALL_COLORS);
 
@@ -268,6 +333,9 @@ export function matchesSchema(payload: unknown, schema: Schema): boolean {
       case 'color':
         if (typeof v !== 'string' || !COLOR_SET.has(v)) return false;
         break;
+      case 'ints':
+        if (!Array.isArray(v) || v.length > (rule.count ?? 16) || !v.every((n) => Number.isSafeInteger(n) && n >= (rule.min ?? 0) && n <= (rule.max ?? Number.MAX_SAFE_INTEGER))) return false;
+        break;
     }
   }
   return true;
@@ -282,7 +350,7 @@ export const SCHEMAS = {
     brand: { type: 'string', max: 48, optional: true },
     brandVersion: { type: 'string', max: 32, optional: true },
   },
-  lobbyCreate: { createPassword: { type: 'string', max: 128 }, name: { type: 'string', min: 1, max: 32 }, password: { type: 'string', min: 1, max: 64 } },
+  lobbyCreate: { createPassword: { type: 'string', max: 128 }, name: { type: 'string', min: 1, max: 32 }, password: { type: 'string', min: 1, max: 64 }, game: { type: 'string', max: 16, optional: true } },
   lobbyJoin: { lobbyId: { type: 'string', max: 64 }, password: { type: 'string', max: 64 }, watch: { type: 'bool', optional: true } },
   lobbyReady: { ready: { type: 'bool' } },
   lobbyColor: { color: { type: 'color' } },
@@ -307,7 +375,35 @@ export const SCHEMAS = {
   respawn: { gameId: { type: 'string', max: 64 }, actionId: { type: 'string', min: 8, max: 64 }, tokens: { type: 'int', min: 1, max: 15 } },
   lobbyMode: { teams: { type: 'bool' } },
   lobbyShare: { share: { type: 'bool' } },
-  lobbyRules: { powerUps: { type: 'bool', optional: true }, golden: { type: 'bool', optional: true }, moveSeconds: { type: 'int', optional: true } },
+  lobbyRules: {
+    powerUps: { type: 'bool', optional: true },
+    golden: { type: 'bool', optional: true },
+    portals: { type: 'bool', optional: true },
+    moveSeconds: { type: 'int', optional: true },
+    freshBoard: { type: 'bool', optional: true },
+    surprises: { type: 'bool', optional: true },
+    bumps: { type: 'bool', optional: true },
+    pickDie: { type: 'bool', optional: true },
+    auctions: { type: 'bool', optional: true },
+    jackpot: { type: 'bool', optional: true },
+    rounds: { type: 'int', optional: true },
+  },
+  lobbyGame: { game: { type: 'string', max: 16 } },
+  tableAct: {
+    gameId: { type: 'string', max: 64 },
+    version: { type: 'int' },
+    actionId: { type: 'string', min: 8, max: 64 },
+    act: { type: 'string', min: 2, max: 16 },
+    index: { type: 'int', max: 1, optional: true },
+    square: { type: 'int', max: 39, optional: true },
+    amount: { type: 'int', max: 10_000_000, optional: true },
+    to: { type: 'color', optional: true },
+    give: { type: 'ints', max: 39, count: 28, optional: true },
+    want: { type: 'ints', max: 39, count: 28, optional: true },
+    giveCash: { type: 'int', max: 10_000_000, optional: true },
+    wantCash: { type: 'int', max: 10_000_000, optional: true },
+  },
+  emote: { gameId: { type: 'string', max: 64 }, emote: { type: 'string', max: 16 }, to: { type: 'color', optional: true } },
   abandonVote: { gameId: { type: 'string', max: 64 } },
   abandonAnswer: { gameId: { type: 'string', max: 64 }, yes: { type: 'bool' } },
   lobbySize: { size: { type: 'int', min: 4, max: 6 } },

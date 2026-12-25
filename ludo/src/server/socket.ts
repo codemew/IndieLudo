@@ -4,9 +4,11 @@ import { isIPv4, isLocalAddress, localRouteFor, type LocalRoute } from '../share
 import { RELAY_LIMITS, SCHEMAS, matchesSchema, type Ack, type ClientToServer, type Hello, type Schema, type ServerToClient, type VoiceFramesOut, type VoiceSignalKind } from '../shared/protocol.js';
 import type { BoardSize } from '../shared/board.js';
 import type { Color } from '../shared/types.js';
+import { EMOTE_LIMITS, isReaction, isThrow } from '../shared/emotes.js';
 import type { Ctx } from './context.js';
 import type { Lobby } from './lobbies.js';
 import { AppError } from './errors.js';
+import { gameOf } from './lobbies.js';
 import { TokenBucket } from './rateLimit.js';
 import { iceServersFor } from './turn.js';
 
@@ -100,12 +102,14 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
     if (userSockets === 1) {
       ctx.lobbies.setConnected(userId, true);
       ctx.games.setConnected(userId, true);
+      ctx.tables.setConnected(userId, true);
     }
 
     const lobby = ctx.lobbies.forUser(userId);
     if (lobby) socket.join(rooms.lobby(lobby.id));
     const game = lobby?.gameId ? ctx.games.get(lobby.gameId) : undefined;
-    if (game) socket.join(rooms.game(game.id));
+    const table = lobby?.gameId ? ctx.tables.get(lobby.gameId) : undefined;
+    if (game ?? table) socket.join(rooms.game(lobby!.gameId!));
     // A phone on the internet tells us the address the server is reached at from outside.
     if (!ctx.config.voice.sfu?.announcedIp && !isLocalAddress(ip)) {
       void publicHostAddress(socket.handshake.headers.host).then((a) => a && ctx.sfu.learnPublicAddress(a));
@@ -115,6 +119,7 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       user: { id: userId, username: socket.data.username, avatar: socket.data.avatar, canCreate: ctx.hosts.isTrusted(userId) },
       lobby: lobby ? ctx.lobbies.toPublic(lobby) : null,
       game: game ? ctx.games.publicState(game, userId) : null,
+      ...(table && { table: ctx.tables.publicState(table) }),
     };
     socket.emit('hello', hello);
     // Who is online now; changes follow as they happen (to everyone).
@@ -123,7 +128,7 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
     const waiting = game && ctx.sessions.get(sessionId)?.is_admin === 1 ? ctx.games.forcedFor(game.id, userId) : null;
     if (game && waiting) socket.emit('game:forced', { gameId: game.id, value: waiting });
     // A vote to abandon still running: so the question is there after a reload.
-    const vote = game && ctx.votes.get(game.id);
+    const vote = lobby?.gameId ? ctx.votes.get(lobby.gameId) : undefined;
     if (vote) socket.emit('game:abandonVote', vote);
 
     /**
@@ -221,11 +226,11 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       const l = ctx.lobbies.join(me(), p.lobbyId, p.password, p.watch === true);
       joinLobbyRoom(l, previous);
       const game = l.gameId ? ctx.games.get(l.gameId) : undefined;
-      if (game) {
-        // Watching a game already under way: straight to the board.
-        io.in(rooms.user(userId)).socketsJoin(rooms.game(game.id));
-        io.to(rooms.user(userId)).emit('game:state', { state: ctx.games.publicState(game, userId) });
-      }
+      const table = l.gameId ? ctx.tables.get(l.gameId) : undefined;
+      // Watching a game already under way: straight to the board.
+      if (game ?? table) io.in(rooms.user(userId)).socketsJoin(rooms.game(l.gameId!));
+      if (game) io.to(rooms.user(userId)).emit('game:state', { state: ctx.games.publicState(game, userId) });
+      if (table) io.to(rooms.user(userId)).emit('table:state', { state: ctx.tables.publicState(table) });
       return { ok: true, data: ctx.lobbies.toPublic(l) };
     });
 
@@ -253,6 +258,7 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
     on('lobby:addBot', SCHEMAS.lobbyAddBot, (p) => void ctx.lobbies.addBot(userId, p.color as Color | undefined));
     on('lobby:removeBot', SCHEMAS.lobbyColor, (p) => void ctx.lobbies.removeBot(userId, p.color as Color));
     on('lobby:fillBots', SCHEMAS.empty, () => void ctx.lobbies.fillBots(userId));
+    on('lobby:game', SCHEMAS.lobbyGame, (p) => void ctx.lobbies.setGame(userId, p.game));
     on('lobby:mode', SCHEMAS.lobbyMode, (p) => void ctx.lobbies.setTeams(userId, p.teams));
     on('lobby:share', SCHEMAS.lobbyShare, (p) => void ctx.lobbies.setShare(userId, p.share));
     on('lobby:rules', SCHEMAS.lobbyRules, (p) => void ctx.lobbies.setRules(userId, p));
@@ -268,6 +274,13 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
 
     on('lobby:start', SCHEMAS.empty, () => {
       const l = ctx.lobbies.checkStart(userId);
+      if (gameOf(l) !== 'ludo') {
+        const table = ctx.tables.create(l);
+        io.in(rooms.lobby(l.id)).socketsJoin(rooms.game(table.id));
+        ctx.lobbies.markPlaying(l.id, table.id);
+        io.to(rooms.game(table.id)).emit('table:state', { state: ctx.tables.publicState(table) });
+        return;
+      }
       const state = ctx.games.create(l);
       io.in(rooms.lobby(l.id)).socketsJoin(rooms.game(state.id));
       ctx.lobbies.markPlaying(l.id, state.id);
@@ -279,13 +292,18 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       if (!r.ok && (r.error === 'STALE_VERSION' || r.error === 'WRONG_PHASE' || r.error === 'NOT_YOUR_TURN')) {
         const state = ctx.games.get(gameId);
         if (state) socket.emit('game:state', { state: ctx.games.publicState(state, userId) });
+        const table = ctx.tables.get(gameId);
+        if (table) socket.emit('table:state', { state: ctx.tables.publicState(table) });
       }
       return r;
     };
+    /** The manager that runs this game, for what works the same in every game. */
+    const managerOf = (gameId: unknown) => (typeof gameId === 'string' && ctx.tables.get(gameId) ? ctx.tables : ctx.games);
 
     // Game intents are schema-checked inside GameManager, which also logs tampering.
     on('game:roll', null, (p) => resync(p?.gameId, ctx.games.roll(userId, p)));
     on('game:move', null, (p) => resync(p?.gameId, ctx.games.move(userId, p)));
+    on('table:act', null, (p) => resync(p?.gameId, ctx.tables.act(userId, p)));
 
     // An admin's test aid. Anyone else gets the answer a game event they cannot use would get, and it is logged.
     on('game:force', null, (p) => {
@@ -304,14 +322,35 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       return { ok: true, data: ctx.games.publicState(state, userId) };
     });
 
-    on('game:takeback', SCHEMAS.gameRef, (p) => ctx.games.takeback(userId, p.gameId));
-    on('game:surrender', null, (p) => ctx.games.surrender(userId, p));
+    on('table:resume', SCHEMAS.gameRef, (p) => {
+      const state = ctx.tables.find(p.gameId);
+      const watching = state && ctx.lobbies.get(state.lobbyId)?.spectators.some((s) => s.userId === userId);
+      if (!state || !(watching || state.seats.some((s) => s.userId === userId))) return { ok: false, error: 'NO_GAME' };
+      if (!state.finished) socket.join(rooms.game(state.id));
+      return { ok: true, data: ctx.tables.publicState(state) };
+    });
+
+    on('game:takeback', SCHEMAS.gameRef, (p) => managerOf(p.gameId).takeback(userId, p.gameId));
+    on('game:surrender', null, (p) => managerOf(p?.gameId).surrender(userId, p));
+
+    // ---- Reactions and things thrown at each other: shown and forgotten, never saved ----
+    const emotes = new TokenBucket(EMOTE_LIMITS.burst, EMOTE_LIMITS.perSecond);
+    on('game:emote', SCHEMAS.emote, (p) => {
+      const l = ctx.lobbies.forUser(userId);
+      const state = ctx.games.get(p.gameId) ?? ctx.tables.get(p.gameId);
+      if (!l || l.gameId !== p.gameId || !state) throw new AppError('NO_GAME', 404);
+      const seat = state.seats.find((s) => s.userId === userId);
+      const target = p.to && state.seats.some((s) => s.color === p.to) && p.to !== seat?.color;
+      if (isThrow(p.emote) ? !target : !isReaction(p.emote) || p.to !== undefined) throw new AppError('BAD_PAYLOAD');
+      if (!emotes.take()) throw new AppError('SLOW_DOWN', 429);
+      io.to(rooms.game(p.gameId)).emit('game:emote', { gameId: p.gameId, from: userId, name: me().username, color: seat?.color ?? null, emote: p.emote, ...(p.to && { to: p.to }) });
+    });
     on('game:respawn', null, (p) => ctx.games.respawn(userId, p));
 
     // ---- Votes to abandon a game: the host asks, everyone playing answers ----
     on('game:abandonVote', SCHEMAS.abandonVote, (p) => {
       const lobby = ctx.lobbies.forUser(userId);
-      const game = ctx.games.get(p.gameId);
+      const game = ctx.games.get(p.gameId) ?? ctx.tables.get(p.gameId);
       if (!lobby || lobby.gameId !== p.gameId || !game || game.finished) throw new AppError('NO_GAME', 404);
       if (lobby.hostId !== userId) throw new AppError('NOT_HOST', 403);
       const host = ctx.users.get(userId)!;
@@ -407,6 +446,7 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       if (inc(perUser, userId, -1) === 0) {
         ctx.lobbies.setConnected(userId, false);
         ctx.games.setConnected(userId, false);
+        ctx.tables.setConnected(userId, false);
       }
     });
   });

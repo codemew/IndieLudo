@@ -1,6 +1,7 @@
 import { BASE, boardFor, boardOf, absoluteSquare, isSafeSquare, isSecondLap, laneEntry, laneSpot, onTrack, raidExitProgress, raidOf, raidProgress, type Board, type BoardSize } from './board.js';
 import { moustacheLevel } from './heft.js';
 import { initialOrbs, isGolden, orbAt, orbRespawnTurns, powerOf, powersOf, tickOrbs } from './powers.js';
+import { portalExit } from './portals.js';
 import { countRoll } from './rolls.js';
 import { TEAMMATE, type Color, type GameEvent, type GameState, type LegalMove, type PlayerStats, type Seat } from './types.js';
 
@@ -36,6 +37,8 @@ export function createGameState(opts: {
   powerUps?: { seed: number };
   /** Golden token: each player's golden token id (the server picks them at random). */
   golden?: Partial<Record<Color, number>>;
+  /** Portals: the joined pairs of track squares (portals.ts randomPortals). */
+  portals?: [number, number][];
   /** Seconds to pick a token after rolling (the host's setting). */
   moveSeconds?: number;
 }): GameState {
@@ -66,6 +69,7 @@ export function createGameState(opts: {
     ...(opts.board && opts.board !== 4 && { board: opts.board }),
     ...(opts.powerUps && { powerUps: true as const, orbSeed: opts.powerUps.seed >>> 0 || 1, orbsDue: [], powers: {} }),
     ...(golden && { golden }),
+    ...(opts.portals && { portals: opts.portals }),
     ...(opts.moveSeconds !== undefined && { moveSeconds: opts.moveSeconds }),
   };
   if (state.powerUps) state.orbs = initialOrbs(state);
@@ -369,7 +373,9 @@ export function legalMoves(state: GameState): LegalMove[] {
   state.turn.queue.forEach((die, dieIndex) => {
     for (const color of movableColors(state, actor)) {
       state.tokens[color].forEach((from, tokenId) => {
-        for (const { to, lap, raid, steps, back } of tokenTargets(state, color, tokenId, die)) {
+        for (const { to: walked, lap, raid, steps, back } of tokenTargets(state, color, tokenId, die)) {
+          const exit = portalExit(state, color, walked, boardFor(state));
+          const to = exit ?? walked;
           const { captures, breaks } = hitsAt(state, color, tokenId, to);
           const orb = orbAt(state, color, to);
           moves.push({
@@ -384,6 +390,7 @@ export function legalMoves(state: GameState): LegalMove[] {
             ...(raid && { raid }),
             ...(steps && { steps }),
             ...(back && { back }),
+            ...(exit !== null && { portal: walked }),
             ...(breaks.length && { breaks }),
             ...(orb && { orb }),
           });
@@ -497,6 +504,7 @@ export function applyMove(state: GameState, dieIndex: number, tokenId: number, l
     ...(move.raid && { via: move.raid }),
     ...(cloaked && { cloaked: true as const }),
     ...(move.back && { back: true as const }),
+    ...(move.portal !== undefined && { portal: move.portal }),
   });
   // The astronaut's one backward float spends the power.
   if (move.back) powersOf(state, color)[tokenId] = null;

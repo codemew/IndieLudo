@@ -1,13 +1,28 @@
 # Changelog
 
-## Unreleased
+## 5.0.0
 
 ### Added
+- **Choose your game.** A lobby now plays Ludo, Snakes & Ladders or Business. The home screen shows all three as cards; the create dialog and the lobby have the same choice (the host's), with only that game's rules under it and a **📖 How to play** sheet. Seats, bots, spectators, bot battles, voice chat, reconnecting, taking over a seat, surrender and the abandon vote work the same in each. `lobby:create {game}`, `lobby:game {game}`.
+- **🐍 Snakes & Ladders.** 2 to 6 players on the classic board, or a new one every game. Optional: surprise boxes (rocket, banana peel, antidote, swap, freeze, roll again), bumps, and rolling two dice to pick from. The snake you land on really swallows you and carries you down its body.
+- **🏙️ Business.** A property game in the tradition of Monopoly with its own board (40 squares round India), prices and 24 cards: buy, auction, build houses and hotels, trade squares and money, pledge, go to jail, go bankrupt. It ends after 10, 20 or 40 rounds, or with the last one standing. Bots play all of it, trades and auctions included.
+- **3D boards.** Every board leans back on the table with a thick edge, and its pieces stand upright on it; drag it to look from another side. Snakes, ladders, houses and a small town stand on the boards, and the new games' dice are thrown onto them. CSS transforms only, no library.
+- **2D or 3D.** The 2D board stays, unchanged for Ludo, and the new games have one too. A **2D | 3D** switch on the home screen, in the lobby and in the game menu picks one; each phone chooses for itself, also in the middle of a game.
+- **Five board themes** for all games, in 2D and 3D: Classic, Wooden, Midnight, Candy and Marble (☰ → 🎨 Board themes).
+- **🌀 Portals (Ludo, optional).** Two or three pairs of joined squares, in other places each game: a token that stops on one comes out at the other, and captures there.
+- **Reactions and throws.** Eight reactions and six things to throw at another player (a tomato, an egg, a chappal, flowers, a heart, a water balloon), in every game, for spectators too. `game:emote`.
+- **The other games' results and history:** podium, awards, their own numbers and dice luck, and their matches in the History tab.
+- `table:act` and `table:state` carry the two new games.
 - **Foldables, tablets and wide screens (Galaxy Z Fold8).**
   - **Squat portrait screens** (a foldable's 10:16 cover screen, or its 3:4 inner screen held upright) get slimmer bars and a smaller dice. A row of player cards with nobody in it folds away, so the board can grow. On the Fold8's cover screen the board goes from 333 to 412 px fullscreen, and from 236 to 348 px in the browser.
   - **Landscape screens with room** (the Fold8 opened and turned, a tablet, a laptop) put the board on the left at full height, with the top bar, player cards and dice in a column beside it. On the Fold8's inner screen the board goes from 406 to 710 px.
   - **The lobby** shows the rules beside the seats on a wide screen.
   - **Portrait lock on phones only.** It used to apply on any screen in the installed app or in fullscreen, which turned an opened foldable or a tablet sideways. Now opening a foldable unlocks it, and closing it locks it again. The app manifest no longer fixes portrait.
+
+### Changed
+- **Animations remade for the 3D board:** tokens are pawns that hop in arcs over the board, squash as they land, are knocked spinning through the air when captured, and rise out of portals; the camera leans in on the big moments.
+- **New sound effects.** Every sound has been made again with more body: wooden steps that go up as a token walks, rattling dice, and a room around them. The new games bring their own (a hiss, a ladder's run, a cash register, a gavel, a jail door).
+- **Seats, timers and takeovers live in one place** on the server (`seatedGames.ts`), shared by all three games.
 
 ### Fixed
 - **Vote to abandon: the bar showed when no vote was running.** An empty bar sat under the top of the game screen all the time, and stayed after a vote ended. It now shows only while a vote is on.

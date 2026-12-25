@@ -1,4 +1,5 @@
 import type { NetStats } from '../shared/net.js';
+import type { PublicTable } from '../shared/tables.js';
 import type { AbandonVote, Color, LobbySummary, OnlineUser, PublicGameState, PublicLobby, VoiceState } from '../shared/types.js';
 
 export interface AppState {
@@ -16,7 +17,10 @@ export interface AppState {
   /** Everyone online (the home screen's Users tab), live. */
   onlineUsers: OnlineUser[];
   lobby: PublicLobby | null;
+  /** The game of Ludo I'm in, or whose results I'm looking at. */
   game: PublicGameState | null;
+  /** The same for Snakes & Ladders and Business. */
+  table: PublicTable | null;
   /** Voice channel of the current game (who is in it, muted, quality). */
   voice: VoiceState | null;
   /** Ping and signal bars of the current lobby's players, refreshed every few seconds. */
@@ -37,6 +41,7 @@ export const state: AppState = {
   onlineUsers: [],
   lobby: null,
   game: null,
+  table: null,
   voice: null,
   net: null,
   swapOut: null,

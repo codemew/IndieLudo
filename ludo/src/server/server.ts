@@ -18,6 +18,7 @@ import type { Ctx } from './context.js';
 import { openDb, type DB } from './db.js';
 import { cryptoDice, type DiceFn } from './dice.js';
 import { GameManager } from './gameManager.js';
+import { TableGames } from './tableGames.js';
 import { Gate } from './gate.js';
 import { CreateAccess } from './hosts.js';
 import { MatchHistory } from './history.js';
@@ -151,6 +152,25 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     },
   });
 
+  const tables: TableGames = new TableGames({
+    db,
+    dice: opts.dice ?? cryptoDice,
+    randomInt: opts.randomInt,
+    turnTimeoutSec: config.turnTimeoutSec,
+    disconnectGraceSec: config.disconnectGraceSec,
+    botDelayMs: opts.botDelayMs,
+    animScale: opts.animScale,
+    log,
+    onUpdate: (state, events) => io?.to(rooms.game(state.id)).emit('table:state', { state, ...(events && { events }) }),
+    onGameOver: (state) => {
+      votes.cancel(state.id);
+      for (const seat of state.seats) {
+        if (seat.userId !== null && users.get(seat.userId)) users.recordGame(seat.userId, state.ranks[0] === seat.color);
+      }
+      lobbies.finishGame(state.lobbyId, state.botBattle === true);
+    },
+  });
+
   const lobbies: LobbyManager = new LobbyManager({
     db,
     lobbyCreatePassword: config.lobbyCreatePassword,
@@ -166,6 +186,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
       if (!lobby.gameId) return;
       votes.dropVoter(lobby.gameId, userId);
       games.leave(lobby.gameId, userId);
+      tables.leave(lobby.gameId, userId);
     },
     winsOf: (userId) => users.get(userId)?.wins ?? 0,
     randomInt: opts.randomInt,
@@ -180,6 +201,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
       if (lobby.gameId) {
         votes.cancel(lobby.gameId);
         games.abort(lobby.gameId);
+        tables.abort(lobby.gameId);
       }
     },
   });
@@ -189,7 +211,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     onChange: (vote) => io?.to(rooms.game(vote.gameId)).emit('game:abandonVote', vote),
     onEnd: (gameId, end) => io?.to(rooms.game(gameId)).emit('game:abandonVoteEnd', { gameId, ...end }),
     onPass: (gameId) => {
-      const state = games.abandon(gameId);
+      const state = games.abandon(gameId) ?? tables.abandon(gameId);
       if (!state) return;
       // The lobby is waiting again first, so the phones go back to it as it is now.
       lobbies.finishGame(state.lobbyId, state.botBattle === true);
@@ -258,10 +280,10 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
   const gate = new Gate({ ...config.gate, onRotate: opts.onGateRotate });
 
   lobbies.load();
-  const restored = games.restore();
+  const restored = games.restore() + tables.restore();
   // Reconcile after a restart: lobbies whose game ended reopen, games without a lobby stop.
   for (const lobby of lobbies.all()) {
-    if (lobby.status === 'playing' && (!lobby.gameId || !games.get(lobby.gameId))) lobbies.finishGame(lobby.id);
+    if (lobby.status === 'playing' && (!lobby.gameId || !(games.get(lobby.gameId) ?? tables.get(lobby.gameId)))) lobbies.finishGame(lobby.id);
   }
   if (restored) log(`[games] restored ${restored} unfinished game(s)`);
 
@@ -278,6 +300,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     gate,
     lobbies,
     games,
+    tables,
     voice,
     sfu,
     net,
@@ -434,6 +457,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
       if (presenceTimer) clearTimeout(presenceTimer);
       isp?.stop?.();
       games.shutdown();
+      tables.shutdown();
       votes.shutdown();
       sfu.shutdown();
       await new Promise<void>((r) => io!.close(() => r()));

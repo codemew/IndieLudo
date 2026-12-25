@@ -72,7 +72,7 @@ describe('the lobby screen', () => {
     show('lobby');
     expect(document.querySelector('#lobby-name')!.textContent).toBe('Fam');
     expect(document.querySelector('#lobby-hint')!.textContent).toContain('add a bot');
-    expect(document.querySelector('.mode-opt.on')!.textContent).toContain('Classic');
+    expect(document.querySelector('#mode .mode-opt.on')!.textContent).toContain('Classic');
     expect(document.querySelector('#mode-note')!.textContent).toBe('Classic: everyone for themselves.');
     expect(document.querySelector('.action-hint')!.textContent).toBe('Waiting for 1 player to get ready');
     chip('yellow', 'Bot').click();
@@ -126,7 +126,7 @@ describe('the lobby screen', () => {
   it('a guest: ready up, swap colours, watch instead, leave', async () => {
     store.update({ user: { id: 2, username: 'bob' }, lobby: lobby() });
     show('lobby');
-    expect(document.querySelectorAll<HTMLButtonElement>('.mode-opt:disabled')).toHaveLength(5); // mode and seats: the host's to pick
+    expect(document.querySelectorAll<HTMLButtonElement>(':is(#mode, #size) .mode-opt:disabled')).toHaveLength(5); // mode and seats: the host's to pick
     click('.bottom-bar .btn-xl');
     await flush();
     expect(sentOf('lobby:ready')).toEqual([{ ready: true }]);

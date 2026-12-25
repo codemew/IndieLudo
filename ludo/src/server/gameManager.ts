@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { SCHEMAS, matchesSchema, type Ack } from '../shared/protocol.js';
-import { BASE } from '../shared/board.js';
+import { BASE, boardOf } from '../shared/board.js';
 import { BASE_EXIT_HOPS, moveMs } from '../shared/heft.js';
-import { RuleError, applyMove, applyRespawn, applyRoll, applySurrender, createGameState, distinctChoices, legalMoves, TOKENS_PER_PLAYER } from '../shared/rules.js';
+import { applyMove, applyRespawn, applyRoll, applySurrender, createGameState, distinctChoices, legalMoves, TOKENS_PER_PLAYER } from '../shared/rules.js';
+import { randomPortals } from '../shared/portals.js';
 import { viewFor } from '../shared/powers.js';
 import {
   FIRST_BLOOD_MS,
@@ -10,6 +11,7 @@ import {
   FLOAT_STEP_MS,
   MAX_MISSED_TURNS,
   ORB_SPAWN_MS,
+  PORTAL_MS,
   POWER_PICKUP_MS,
   SHIELD_BREAK_MS,
   SURRENDER_MS,
@@ -26,7 +28,7 @@ import { chooseMove } from './bot.js';
 import type { DB } from './db.js';
 import type { DiceFn } from './dice.js';
 import type { Lobby } from './lobbies.js';
-
+import { BOT_BATTLE_THINK_MS, SeatedGames, type LiveGame as Live } from './seatedGames.js';
 
 export interface GameManagerOptions {
   db: DB;
@@ -55,50 +57,41 @@ export interface GameManagerOptions {
   log?: (msg: string) => void;
 }
 
-interface LiveGame {
-  state: GameState;
-  timer?: NodeJS.Timeout;
-  graceTimers: Map<number, NodeJS.Timeout>;
-  /** Recently applied action ids, oldest first, for idempotent retries. */
-  seen: Set<string>;
-  /** Events of the last change, so the next timer can wait until clients finish animating them. */
-  lastEvents: GameEvent[];
-  /**
-   * An admin's test aid: the next roll of this player's seat comes up `value` instead of from the dice.
-   * Kept here and nowhere else (not in the game state, not saved, not sent to anyone but the admin's own phone).
-   */
-  forced?: { userId: number; sessionId: number; value: number };
+type LiveGame = Live<GameState, GameEvent>;
+
+/** An admin's test aid: the next roll of this player's seat comes up `value` instead of from the dice. */
+interface Forced {
+  userId: number;
+  sessionId: number;
+  value: number;
 }
 
-const SEEN_LIMIT = 500;
-/** A bot battle's bots don't stop to "think": they act as soon as the phones finish animating. */
-const BOT_BATTLE_THINK_MS = 100;
-const FINISHED_RETENTION_MS = 10 * 60_000;
-
-export class GameManager {
-  private games = new Map<string, LiveGame>();
+/** Ludo games: the turns, timers and dice. Seats, takeovers and saving are SeatedGames'. */
+export class GameManager extends SeatedGames<GameState, GameEvent> {
+  /**
+   * Forced rolls by game id. Kept here and nowhere else (not in the game state, not saved, not sent to
+   * anyone but the admin's own phone).
+   */
+  private forced = new Map<string, Forced>();
   private readonly botDelayMs: number;
   private readonly autoMoveDelayMs: number;
   private readonly animScale: number;
   private readonly randomInt: (min: number, max: number) => number;
 
   constructor(private opts: GameManagerOptions) {
+    super(opts, ['ludo']);
     this.botDelayMs = opts.botDelayMs ?? 1400;
     this.autoMoveDelayMs = opts.autoMoveDelayMs ?? 700;
     this.animScale = opts.animScale ?? 1;
     this.randomInt = opts.randomInt ?? ((min, max) => crypto.randomInt(min, max));
   }
 
-  get(gameId: string): GameState | undefined {
-    return this.games.get(gameId)?.state;
+  protected kindOf(): 'ludo' {
+    return 'ludo';
   }
 
-  /** Live game, or a finished one from the database (for players who missed the ending). */
-  find(gameId: string): GameState | undefined {
-    const live = this.games.get(gameId);
-    if (live) return live.state;
-    const row = this.opts.db.prepare('SELECT state_json FROM games WHERE id = ?').get(gameId) as { state_json: string } | undefined;
-    return row ? (JSON.parse(row.state_json) as GameState) : undefined;
+  protected send(state: GameState, events?: GameEvent[]): void {
+    this.opts.onUpdate?.(this.fullState(state), events);
   }
 
   /** The game as `viewerId`'s phone may see it (null: someone watching): with power ups, opponents' cloaked tokens are left out. */
@@ -117,14 +110,7 @@ export class GameManager {
   }
 
   create(lobby: Lobby): GameState {
-    const seats: Omit<Seat, 'timeouts'>[] = lobby.members.map((m) => ({
-      color: m.color,
-      userId: m.userId,
-      username: m.username,
-      ...(m.avatar && { avatar: m.avatar }),
-      controller: m.isBot ? 'bot' : 'human',
-      connected: m.isBot || m.connected,
-    }));
+    const seats = SeatedGames.seatsOf(lobby);
     const state = createGameState({
       id: crypto.randomUUID(),
       lobbyId: lobby.id,
@@ -134,40 +120,17 @@ export class GameManager {
       share: Boolean(lobby.teams && lobby.share),
       board: lobby.size,
       ...(lobby.powerUps && { powerUps: { seed: this.randomInt(1, 2 ** 31) } }),
+      ...(lobby.portals && { portals: randomPortals(boardOf(lobby.size), this.randomInt) }),
       ...(lobby.moveSeconds !== undefined && { moveSeconds: lobby.moveSeconds }),
       ...(lobby.golden && { golden: Object.fromEntries(seats.map((s) => [s.color, this.randomInt(0, TOKENS_PER_PLAYER)])) }),
     });
-    if (seats.every((s) => s.controller === 'bot')) state.botBattle = true;
-    const game: LiveGame = { state, graceTimers: new Map(), seen: new Set(), lastEvents: [] };
-    this.games.set(state.id, game);
-    for (const seat of state.seats) if (seat.controller === 'human' && !seat.connected) this.startGrace(game, seat);
-    this.schedule(game);
-    this.persist(game);
-    return state;
-  }
-
-  /** Reloads unfinished games after a restart. Everyone is offline until they reconnect. */
-  restore(): number {
-    const rows = this.opts.db.prepare('SELECT state_json FROM games WHERE finished = 0').all() as { state_json: string }[];
-    for (const row of rows) {
-      const state = JSON.parse(row.state_json) as GameState;
-      const game: LiveGame = { state, graceTimers: new Map(), seen: new Set(), lastEvents: [] };
-      this.games.set(state.id, game);
-      for (const seat of state.seats) {
-        if (seat.controller === 'bot') continue;
-        seat.connected = false;
-        if (seat.controller === 'human') this.startGrace(game, seat);
-      }
-      this.schedule(game);
-      this.persist(game);
-    }
-    return rows.length;
+    return this.open(state);
   }
 
   roll(userId: number, payload: unknown): Ack {
     if (!matchesSchema(payload, SCHEMAS.roll)) return this.badPayload(userId, 'game:roll', payload);
     const p = payload as { gameId: string; version: number; actionId: string };
-    return this.intent(userId, p, 'rolling', (state) => applyRoll(state, this.takeForced(this.games.get(p.gameId), userId) ?? this.opts.dice()));
+    return this.intent(userId, p, 'rolling', (state) => applyRoll(state, this.takeForced(state, userId) ?? this.opts.dice()));
   }
 
   /**
@@ -179,23 +142,24 @@ export class GameManager {
     const p = payload as { gameId: string; value: number };
     const game = this.games.get(p.gameId);
     if (!game || game.state.finished || !game.state.seats.some((s) => s.userId === userId && s.controller === 'human')) return { ok: false, error: 'NO_GAME' };
-    game.forced = p.value > 0 ? { userId, sessionId, value: p.value } : undefined;
+    if (p.value > 0) this.forced.set(p.gameId, { userId, sessionId, value: p.value });
+    else this.forced.delete(p.gameId);
     this.opts.log?.(`[admin] user ${userId} ${p.value > 0 ? `set the next roll to ${p.value}` : 'cleared the forced roll'} in ${p.gameId}`);
     return { ok: true, data: { value: p.value > 0 ? p.value : null } };
   }
 
   /** The roll waiting for this player in a game, for a phone that (re)connects. */
   forcedFor(gameId: string, userId: number): number | null {
-    const f = this.games.get(gameId)?.forced;
+    const f = this.games.has(gameId) ? this.forced.get(gameId) : undefined;
     return f && f.userId === userId ? f.value : null;
   }
 
   /** Uses up the forced roll if it is this human's: the value, or undefined when the dice should decide. */
-  private takeForced(game: LiveGame | undefined, userId: number | null): number | undefined {
-    const f = game?.forced;
-    if (!game || !f || userId === null || f.userId !== userId) return undefined;
-    game.forced = undefined;
-    this.opts.onForcedChange?.(f.sessionId, game.state.id, null);
+  private takeForced(state: GameState, userId: number | null): number | undefined {
+    const f = this.forced.get(state.id);
+    if (!f || userId === null || f.userId !== userId) return undefined;
+    this.forced.delete(state.id);
+    this.opts.onForcedChange?.(f.sessionId, state.id, null);
     return this.opts.isAdminSession && !this.opts.isAdminSession(f.sessionId) ? undefined : f.value;
   }
 
@@ -203,11 +167,6 @@ export class GameManager {
     if (!matchesSchema(payload, SCHEMAS.move)) return this.badPayload(userId, 'game:move', payload);
     const p = payload as { gameId: string; version: number; actionId: string; dieIndex: number; tokenId: number; color?: Color; lap?: boolean; raid?: Color; back?: boolean };
     return this.intent(userId, p, 'moving', (state) => applyMove(state, p.dieIndex, p.tokenId, p.lap === true, p.color, p.raid, p.back === true));
-  }
-
-  private badPayload(userId: number, event: string, payload: unknown): Ack {
-    this.opts.log?.(`[anticheat] user ${userId} sent malformed ${event}: ${JSON.stringify(payload)?.slice(0, 200)}`);
-    return { ok: false, error: 'BAD_PAYLOAD' };
   }
 
   /**
@@ -230,13 +189,8 @@ export class GameManager {
     if (state.turn.phase !== phase) return { ok: false, error: 'WRONG_PHASE' };
     if (p.version !== state.version) return { ok: false, error: 'STALE_VERSION' };
     const seatBefore = state.turn.seat;
-    let events: GameEvent[];
-    try {
-      events = apply(state);
-    } catch (err) {
-      if (err instanceof RuleError) return { ok: false, error: err.code };
-      throw err;
-    }
+    const events = this.attempt(() => apply(state));
+    if (!Array.isArray(events)) return events;
     // Acting yourself takes the seat (and the rest of an auto-played turn) back.
     seat.controller = 'human';
     seat.timeouts = 0;
@@ -278,129 +232,12 @@ export class GameManager {
     const seat = game.state.seats.find((s) => s.userId === userId);
     if (!seat) return { ok: false, error: 'NOT_SEATED' };
     const seatBefore = game.state.turn.seat;
-    let events: GameEvent[];
-    try {
-      events = apply(game.state, seat);
-    } catch (err) {
-      if (err instanceof RuleError) return { ok: false, error: err.code };
-      throw err;
-    }
+    const events = this.attempt(() => apply(game.state, seat));
+    if (!Array.isArray(events)) return events;
     this.opts.log?.(`[game ${game.state.id}] ${seat.username} ${what}`);
     this.remember(game, p.actionId);
     this.commit(game, events, seatBefore, true);
     return { ok: true };
-  }
-
-  /** Hand a seat back from the takeover bot without making a move. */
-  takeback(userId: number, gameId: string): Ack {
-    const game = this.games.get(gameId);
-    const seat = game?.state.seats.find((s) => s.userId === userId);
-    if (!game || !seat) return { ok: false, error: 'NO_GAME' };
-    if (seat.controller === 'takeover') {
-      seat.controller = 'human';
-      seat.timeouts = 0;
-      this.touch(game);
-    }
-    return { ok: true };
-  }
-
-  setConnected(userId: number, connected: boolean): void {
-    for (const game of this.games.values()) {
-      if (game.state.finished) continue;
-      const seat = game.state.seats.find((s) => s.userId === userId);
-      if (!seat || seat.controller === 'bot' || seat.connected === connected) continue;
-      seat.connected = connected;
-      let controllerChanged = false;
-      if (connected) {
-        clearTimeout(game.graceTimers.get(userId));
-        game.graceTimers.delete(userId);
-        if (seat.controller === 'takeover') {
-          seat.controller = 'human';
-          seat.timeouts = 0;
-          controllerChanged = true;
-        }
-      } else {
-        this.startGrace(game, seat);
-      }
-      this.touch(game, controllerChanged);
-    }
-  }
-
-  /** The player left the game for good: a bot plays their seat until the end. */
-  leave(gameId: string, userId: number): void {
-    const game = this.games.get(gameId);
-    const seat = game?.state.seats.find((s) => s.userId === userId);
-    if (!game || !seat || game.state.finished) return;
-    clearTimeout(game.graceTimers.get(userId));
-    game.graceTimers.delete(userId);
-    seat.controller = 'bot';
-    seat.userId = null;
-    // Still their match, for the history.
-    seat.leftBy = userId;
-    seat.connected = true;
-    this.touch(game);
-  }
-
-  /** The player changed their name or avatar ('' = none): games in progress show it right away. */
-  updateUser(userId: number, profile: { username: string; avatar: string }): void {
-    for (const game of this.games.values()) {
-      const seat = game.state.seats.find((s) => s.userId === userId);
-      if (seat) {
-        seat.username = profile.username;
-        if (profile.avatar) seat.avatar = profile.avatar;
-        else delete seat.avatar;
-        this.touch(game, false);
-      }
-    }
-  }
-
-  /**
-   * Abandons a game everyone voted to abandon: it stops, nobody wins, nothing is recorded, and it is
-   * gone from the database, so not in the match history. Returns it (for its lobby), or undefined.
-   */
-  abandon(gameId: string): GameState | undefined {
-    const game = this.games.get(gameId);
-    if (!game || game.state.finished) return undefined;
-    this.clearTimers(game);
-    this.games.delete(gameId);
-    this.opts.db.prepare('DELETE FROM games WHERE id = ?').run(gameId);
-    return game.state;
-  }
-
-  /** Drops a game whose lobby closed (everyone gone). */
-  abort(gameId: string): void {
-    const game = this.games.get(gameId);
-    if (!game) return;
-    this.clearTimers(game);
-    game.state.finished = true;
-    this.persist(game);
-    this.games.delete(gameId);
-  }
-
-  shutdown(): void {
-    for (const game of this.games.values()) this.clearTimers(game);
-  }
-
-  private startGrace(game: LiveGame, seat: Seat): void {
-    if (seat.userId === null) return;
-    const userId = seat.userId;
-    clearTimeout(game.graceTimers.get(userId));
-    game.graceTimers.set(
-      userId,
-      setTimeout(() => {
-        game.graceTimers.delete(userId);
-        if (!seat.connected && seat.controller === 'human' && !game.state.finished) {
-          seat.controller = 'takeover';
-          this.opts.log?.(`[game ${game.state.id}] ${seat.username} offline for ${this.opts.disconnectGraceSec}s; bot takes over`);
-          this.touch(game);
-        }
-      }, this.opts.disconnectGraceSec * 1000),
-    );
-  }
-
-  private remember(game: LiveGame, actionId: string): void {
-    game.seen.add(actionId);
-    if (game.seen.size > SEEN_LIMIT) game.seen.delete(game.seen.values().next().value!);
   }
 
   /**
@@ -415,28 +252,16 @@ export class GameManager {
     const left = game.state.turn.deadline - Date.now();
     this.schedule(game, pause && game.state.turn.seat === seatBefore && game.state.turn.deadline > 0 ? Math.max(0, left) : undefined);
     this.persist(game);
-    this.opts.onUpdate?.(this.fullState(game.state), events);
+    this.send(game.state, events);
     if (game.state.finished) {
-      this.clearTimers(game);
+      this.forced.delete(game.state.id);
+      this.retire(game);
       this.opts.onGameOver?.(game.state);
-      // Late resumes are served from the database once the game leaves memory.
-      setTimeout(() => this.games.delete(game.state.id), FINISHED_RETENTION_MS).unref();
     }
   }
 
-  /**
-   * Presence/controller change. The version is not bumped, so an opponent going offline
-   * never invalidates the intent you are about to send. Timers are only reset when who
-   * controls a seat changed, so presence changes never extend anyone's turn.
-   */
-  private touch(game: LiveGame, reschedule = true): void {
-    if (reschedule) this.schedule(game);
-    this.persist(game);
-    this.opts.onUpdate?.(this.fullState(game.state));
-  }
-
   /** `timeLeftMs`: the current player's time left, kept instead of a fresh full timer. */
-  private schedule(game: LiveGame, timeLeftMs?: number): void {
+  protected schedule(game: LiveGame, timeLeftMs?: number): void {
     clearTimeout(game.timer);
     game.timer = undefined;
     const { state } = game;
@@ -469,8 +294,9 @@ export class GameManager {
   private animationMs(events: GameEvent[]): number {
     let ms = 0;
     for (const e of events) {
+      if (e.type === 'move' && e.portal !== undefined) ms += PORTAL_MS;
       if (e.type === 'roll') ms += 1200;
-      else if (e.type === 'move' && e.back) ms += FLOAT_PUSH_MS + FLOAT_STEP_MS * Math.abs(e.from - e.to);
+      else if (e.type === 'move' && e.back) ms += FLOAT_PUSH_MS + FLOAT_STEP_MS * Math.abs(e.from - (e.portal ?? e.to));
       else if (e.type === 'move') ms += moveMs(e.kills ?? 0, e.from === BASE ? BASE_EXIT_HOPS : (e.steps ?? e.die));
       else if (e.type === 'capture') ms += e.firstBlood ? 600 + FIRST_BLOOD_MS : 600;
       else if (e.type === 'penalty') ms += 1000;
@@ -504,29 +330,12 @@ export class GameManager {
     let events: GameEvent[];
     if (state.turn.phase === 'rolling') {
       // A human's own roll played for them (their timer ran out) still honours an admin's forced roll.
-      events = applyRoll(state, (seat.controller === 'human' ? this.takeForced(game, seat.userId) : undefined) ?? this.opts.dice());
+      events = applyRoll(state, (seat.controller === 'human' ? this.takeForced(state, seat.userId) : undefined) ?? this.opts.dice());
     } else {
       const move = chooseMove(state);
       if (!move) return;
       events = applyMove(state, move.dieIndex, move.tokenId, move.lap === true, move.color, move.raid, move.back === true);
     }
     this.commit(game, events, seatBefore);
-  }
-
-  private clearTimers(game: LiveGame): void {
-    clearTimeout(game.timer);
-    for (const t of game.graceTimers.values()) clearTimeout(t);
-    game.graceTimers.clear();
-  }
-
-  private persist(game: LiveGame): void {
-    const s = game.state;
-    this.opts.db
-      .prepare(
-        `INSERT INTO games (id, lobby_id, state_json, version, updated_at, finished) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET state_json = excluded.state_json, version = excluded.version,
-           updated_at = excluded.updated_at, finished = excluded.finished`,
-      )
-      .run(s.id, s.lobbyId, JSON.stringify(s), s.version, Date.now(), s.finished ? 1 : 0);
   }
 }

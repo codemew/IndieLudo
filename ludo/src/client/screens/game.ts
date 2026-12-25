@@ -38,6 +38,7 @@ import { Emotes } from '../emoteUi.js';
 import { bindFullscreenButton } from '../fullscreen.js';
 import { openGameMenu } from '../gameMenu.js';
 import { vibrate } from '../haptics.js';
+import { bindViewButton } from '../look.js';
 import { emit } from '../net.js';
 import { go } from '../router.js';
 import { isMuted, play, playStep, setMuted } from '../sound.js';
@@ -91,6 +92,7 @@ export function gameScreen(root: HTMLElement): () => void {
     <header class="game-top">
       <button class="icon-btn" id="menu" aria-label="Menu">☰</button>
       <div class="turn-banner" id="banner"></div>
+      <button class="icon-btn view-btn" id="view"></button>
       <button class="icon-btn" id="emote" aria-label="React or throw something" aria-haspopup="dialog">😀</button>
       <button class="icon-btn" id="voice" aria-label="Mute myself"></button>
       <button class="icon-btn" id="fullscreen" aria-label="Fullscreen" hidden></button>
@@ -177,6 +179,7 @@ export function gameScreen(root: HTMLElement): () => void {
   };
   $(root, '#menu').onclick = () => openMenu();
   const offMute = bindMuteButton($<HTMLButtonElement>(root, '#voice'));
+  const offView = bindViewButton($<HTMLButtonElement>(root, '#view'));
   const offFs = bindFullscreenButton($<HTMLButtonElement>(root, '#fullscreen'));
   $(root, '#takeback').onclick = async () => {
     const r = await emit('game:takeback', { gameId: gs!.id });
@@ -1388,6 +1391,7 @@ export function gameScreen(root: HTMLElement): () => void {
     offStore();
     offVote();
     offFs();
+    offView();
     offMute();
   };
 }

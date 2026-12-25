@@ -1,3 +1,4 @@
+import type { ThemeId } from './themes.js';
 import type { Color, Seat } from './types.js';
 
 /** The games a lobby can play. The host picks one; the seats, bots, voice chat and spectators work the same in all of them. */
@@ -31,6 +32,8 @@ export interface SeatedState {
   /** Every seat was a bot when it started: it plays at BOT_BATTLE_TEMPO. */
   botBattle?: boolean;
   surrendered?: Color[];
+  /** The board's colours, for everyone (themes.ts). */
+  theme?: ThemeId;
 }
 
 /** The state shared by the table games (Snakes & Ladders and Business). */

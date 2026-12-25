@@ -5,6 +5,7 @@ import { createBusiness, type BusinessState } from '../../../src/shared/business
 import { GAME_KINDS, type GameKind } from '../../../src/shared/games.js';
 import { createGameState } from '../../../src/shared/rules.js';
 import { createSnakes, type SnakesState } from '../../../src/shared/snakes.js';
+import { THEMES } from '../../../src/shared/themes.js';
 import type { LobbySummary, PublicLobby, Seat } from '../../../src/shared/types.js';
 import { click, flush, modalButton, setupDom, topModal } from './harness.js';
 import { replies, resetNet, sentOf } from './fakeNet.js';
@@ -132,43 +133,66 @@ describe('choosing a game', () => {
 });
 
 describe('how the boards look', () => {
-  it('a theme and the 2D board are chosen in the sheet, told to every board, and remembered', () => {
-    const heard: string[] = [];
-    const off = look.onLookChange(() => heard.push(`${look.theme()} ${look.is3d()}`));
-    expect([look.theme(), look.is3d()]).toEqual(['classic', true]);
-    look.openLookSheet();
-    expect(topModal().querySelectorAll('.theme-opt')).toHaveLength(look.THEMES.length);
-    click('[data-theme-id=candy]', topModal());
-    click('[data-view="2d"]', topModal());
-    expect(topModal().querySelector('[data-theme-id=candy]')!.getAttribute('aria-checked')).toBe('true');
-    expect(topModal().querySelector('[data-view="2d"]')!.classList.contains('on')).toBe(true);
-    expect(heard).toEqual(['candy true', 'candy false']);
+  const button = () => {
+    const b = document.createElement('button');
+    document.getElementById('app')!.appendChild(b);
+    return { b, off: look.bindViewButton(b) };
+  };
+
+  it('2D or 3D is this phone’s own: one button, which says what a tap gets you, and the choice is kept', () => {
+    const heard: boolean[] = [];
+    const offHeard = look.onLookChange(() => heard.push(look.is3d()));
+    const { b, off } = button();
+    expect([look.is3d(), b.textContent]).toEqual([true, '2D']);
+    b.click();
+    expect([look.is3d(), b.textContent, localStorage.getItem('ludo.flatBoard')]).toEqual([false, '3D', '1']);
+    expect(b.getAttribute('aria-label')).toContain('Show the board in 3D');
+    b.click();
+    expect([look.is3d(), b.textContent]).toEqual([true, '2D']);
+    expect(heard).toEqual([false, true]);
+    offHeard();
     off();
-    look.set3d(true);
-    expect(heard).toHaveLength(2);
-    // Something else in the storage: the classic one.
-    localStorage.setItem('ludo.boardTheme', 'nonsense');
-    expect(look.theme()).toBe('classic');
-    look.setTheme('classic');
+    // It is only a view: nothing about it before a game, and the server never hears of it.
+    for (const screen of ['home', 'lobby']) {
+      store.update({ lobby: lobby() });
+      show(screen);
+      expect(document.body.textContent).not.toMatch(/\b[23]D\b/);
+    }
+    expect(sentOf('game:theme')).toEqual([]);
   });
 
-  it('2D or 3D: a switch at hand on the home screen, in the lobby and in the game menu, each showing the same choice', () => {
-    const on = (root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>('.view-switch .on')].map((b) => b.dataset.view);
-    show('home');
-    expect(on()).toEqual(['3d']);
-    click('#panel-lobbies [data-view="2d"]');
-    expect([on(), look.is3d(), document.documentElement.dataset.view]).toEqual([['2d'], false, '2d']);
-    // Remembered: the lobby shows it, for a guest too, who can change it without asking the host.
-    store.update({ user: { id: 2, username: 'bob' }, lobby: lobby() });
-    show('lobby');
-    expect(on()).toEqual(['2d']);
-    expect([...document.querySelectorAll<HTMLButtonElement>('.view-switch button')].some((b) => b.disabled)).toBe(false);
-    // The game menu's switch and the one behind it agree.
-    openGameMenu({ game: 'ludo', gameId: 'G', finished: false, seats: [], mine: undefined, surrender: null });
-    expect(on(topModal())).toEqual(['2d']);
-    click('[data-view="3d"]', topModal());
-    expect([on(), look.is3d()]).toEqual([['3d', '3d'], true]);
-    expect(sentOf('lobby:rules')).toEqual([]);
+  it('the theme is the game’s: it follows the server, and an unknown one is Classic', () => {
+    const heard: string[] = [];
+    const off = look.onLookChange(() => heard.push(look.theme()));
+    expect([look.setTheme('candy'), look.setTheme('candy'), look.setTheme('nonsense'), look.setTheme(undefined)]).toEqual([true, false, true, false]);
+    expect(heard).toEqual(['candy', 'classic']);
+    off();
+  });
+
+  it('only an admin’s menu can change it, for everyone, while the game is on', async () => {
+    const menu = (finished = false) => {
+      document.getElementById('modal-root')!.innerHTML = '';
+      openGameMenu({ game: 'ludo', gameId: 'G', finished, seats: [], mine: undefined, surrender: null });
+      return [...topModal().querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.textContent!.includes('theme'));
+    };
+    expect(menu()).toBeUndefined();
+    store.update({ isAdmin: true });
+    expect(menu(true)).toBeUndefined();
+    expect(menu()!.textContent).toBe('🎨 Board theme for everyone: 🎲 Classic');
+    menu()!.click();
+    const on = () => topModal().querySelector<HTMLElement>('.theme-opt[aria-checked=true]')!.dataset.themeId;
+    expect([topModal().querySelectorAll('.theme-opt').length, on()]).toEqual([THEMES.length, 'classic']);
+    // The one it already has: nothing to send.
+    click('[data-theme-id=classic]', topModal());
+    click('[data-theme-id=midnight]', topModal());
+    await flush();
+    expect(sentOf('game:theme')).toEqual([{ gameId: 'G', theme: 'midnight' }]);
+    // The board changes when the server says so, for this phone like for the others.
+    expect(on()).toBe('classic');
+    look.setTheme('midnight');
+    expect(on()).toBe('midnight');
+    look.setTheme('classic');
+    store.update({ isAdmin: false });
   });
 });
 

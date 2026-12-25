@@ -13,6 +13,7 @@ import { openGameMenu } from './gameMenu.js';
 import { vibrate } from './haptics.js';
 import { onHold } from './holdPress.js';
 import { onVolumeChange } from './listenVolume.js';
+import { bindViewButton } from './look.js';
 import { emit } from './net.js';
 import { go } from './router.js';
 import { paintSeatChip } from './seatChip.js';
@@ -113,6 +114,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     <header class="game-top">
       <button class="icon-btn" id="menu" aria-label="Menu">☰</button>
       <div class="turn-banner" id="banner"></div>
+      <button class="icon-btn view-btn" id="view"></button>
       <button class="icon-btn" id="emote" aria-label="React or throw something" aria-haspopup="dialog">😀</button>
       <button class="icon-btn" id="voice" aria-label="Mute myself"></button>
       <button class="icon-btn" id="fullscreen" aria-label="Fullscreen" hidden></button>
@@ -349,6 +351,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     if (!r.ok) showError(r.error);
   };
   const offMute = bindMuteButton($<HTMLButtonElement>(root, '#voice'));
+  const offView = bindViewButton($<HTMLButtonElement>(root, '#view'));
   const offFs = bindFullscreenButton($<HTMLButtonElement>(root, '#fullscreen'));
   const emotes = new Emotes({ root, gameId: () => gs!.id, seats: () => gs!.seats, mine: () => mySeat()?.color, chip });
   $(root, '#emote').onclick = () => emotes.toggle();
@@ -385,6 +388,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     offStore();
     offVote();
     offFs();
+    offView();
     offMute();
   };
 }

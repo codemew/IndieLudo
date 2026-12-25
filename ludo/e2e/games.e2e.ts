@@ -133,30 +133,44 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
     expect(Math.abs((await mid(alice, '.emote-splat')).y - card.y)).toBeLessThan(40);
   });
 
-  it('the look: a theme and the 2D board change it at once, and are remembered; the other phone stays in 3D', async () => {
+  it('2D is each phone’s own; the theme is everyone’s, and only an admin changes it', async () => {
+    const look = (p: Page) => p.evaluate(() => ({ theme: document.querySelector<HTMLElement>('.screen-table')!.dataset.look, flat: document.querySelector('.is-flat') !== null && document.querySelector('.wrap-3d') === null, button: document.querySelector('#view')!.textContent }));
+    const item = (p: Page) => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu-item')].findIndex((b) => b.innerText.includes('Board theme')));
+    const back = async (p: Page) => {
+      await p.reload({ waitUntil: 'networkidle0' });
+      await tap(p, '#play').catch(() => {});
+      await p.waitForSelector('.screen-snakes', { timeout: 15_000 });
+      await sleep(400);
+    };
+    await tap(alice, '#view');
+    expect(await look(alice)).toEqual({ theme: 'classic', flat: true, button: '3D' });
+    expect(await look(bob)).toEqual({ theme: 'classic', flat: false, button: '2D' });
+    // Alice is the host, but no admin: her menu has no themes.
     await tap(alice, '#menu');
     await alice.waitForSelector('.menu-item');
-    await alice.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.innerText.includes('Board themes'))!.click());
-    await tap(alice, '[data-theme-id=midnight]');
-    await tap(alice, '.look-sheet [data-view="2d"]');
-    const look = () => alice.evaluate(() => ({ night: document.querySelector('[data-look=midnight] .board') !== null || document.querySelector('.board-wrap[data-look=midnight], .screen-table[data-look=midnight]') !== null, flat: document.querySelector('.is-flat') !== null && document.querySelector('.wrap-3d') === null }));
-    expect(await look()).toEqual({ night: true, flat: true });
-    await alice.reload({ waitUntil: 'networkidle0' });
-    await tap(alice, '#play').catch(() => {});
-    await alice.waitForSelector('.screen-snakes', { timeout: 15_000 });
-    await sleep(400);
-    expect(await look()).toEqual({ night: true, flat: true });
+    expect(await item(alice)).toBe(-1);
+    await tap(alice, '.modal-actions .btn');
+    // Bob is one: his choice is on both phones at once.
+    const bobs = t.server.ctx.sessions.list().find((x) => x.username === 'bob')!;
+    t.server.ctx.sessions.setAdmin(bobs.id, true);
+    await back(bob);
+    await tap(bob, '#menu');
+    await bob.waitForSelector('.menu-item');
+    const at = await item(bob);
+    await bob.evaluate((i) => document.querySelectorAll<HTMLElement>('.menu-item')[i].click(), at);
+    await tap(bob, '[data-theme-id=midnight]');
+    for (const p of [alice, bob]) await until('midnight', async () => (await look(p)).theme === 'midnight', 5000);
+    await shot(bob, 'theme-sheet');
+    await tap(bob, '.modal-actions .btn');
+    // After a reload: the game's theme, and the phone's own view.
+    await back(alice);
+    expect(await look(alice)).toEqual({ theme: 'midnight', flat: true, button: '3D' });
     expect(await fits(alice)).toEqual({ inside: true, scroll: false });
     await shot(alice, 'snakes-flat');
-    expect(await bob.$('.is-3d')).not.toBeNull();
-    // And back, straight from the game menu.
-    await tap(alice, '#menu');
-    await tap(alice, '.menu-list [data-view="3d"]');
-    expect((await look()).flat).toBe(false);
-    await tap(alice, '.menu-list [data-view="2d"]');
-    expect((await look()).flat).toBe(true);
-    await tap(alice, '.menu-list [data-view="3d"]');
-    await tap(alice, '.modal-actions .btn');
+    await tap(alice, '#view');
+    await sleep(900);
+    expect(await look(alice)).toEqual({ theme: 'midnight', flat: false, button: '2D' });
+    expect(t.errors).toEqual([]);
     await drop();
   });
 
@@ -165,6 +179,8 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
     await until('bob sees it', async () => (await bob.$('#game-pick [data-game=business].on')) !== null);
     await start('.screen-business');
     await myTurn(bob, '#hint');
+    // The next game changed the board by itself, for both.
+    for (const p of [alice, bob]) expect(await p.$eval('.screen-business', (x) => (x as HTMLElement).dataset.look)).toBe('candy');
     const first = table<BusinessState>().turn.seat === 0 ? [alice, bob] : [bob, alice];
     await myTurn(first[0]);
     for (const v of SHAPES) {

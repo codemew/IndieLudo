@@ -124,7 +124,7 @@ export class GameManager extends SeatedGames<GameState, GameEvent> {
       ...(lobby.moveSeconds !== undefined && { moveSeconds: lobby.moveSeconds }),
       ...(lobby.golden && { golden: Object.fromEntries(seats.map((s) => [s.color, this.randomInt(0, TOKENS_PER_PLAYER)])) }),
     });
-    return this.open(state);
+    return this.open(state, lobby);
   }
 
   roll(userId: number, payload: unknown): Ack {

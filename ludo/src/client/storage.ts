@@ -36,7 +36,6 @@ export const KEYS = {
   listenVolume: 'ludo.listenVolume',
   /** The last game of Snakes & Ladders or Business this phone was in (lastGame is for Ludo). */
   lastTable: 'ludo.lastTableId',
-  theme: 'ludo.boardTheme',
   /** '1': the 2D board instead of the 3D one. */
   flatBoard: 'ludo.flatBoard',
 };

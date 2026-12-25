@@ -1,13 +1,15 @@
 import type { GameKind } from '../shared/games.js';
+import { THEMES, themeOf } from '../shared/themes.js';
 import type { Seat } from '../shared/types.js';
 import { showError } from './app.js';
 import { canFullscreen, enterFullscreen, isFullscreen } from './fullscreen.js';
 import { openHowToPlay } from './howToPlay.js';
 import { markLeaving } from './leaving.js';
-import { openLookSheet, viewSwitch } from './look.js';
+import { onLookChange, theme } from './look.js';
 import { emit } from './net.js';
 import { go } from './router.js';
 import { state, update } from './store.js';
+import { play } from './sound.js';
 import { uuid } from './storage.js';
 import { $, ICONS, confirmDialog, el, modal } from './ui.js';
 import { voice } from './voice.js';
@@ -55,10 +57,37 @@ const leaveLobby = async () => {
   go('home');
 };
 
+/** For an admin, from the menu of a running game: another theme for everyone in it. The board behind the sheet changes at once. */
+function openThemeSheet(gameId: string): void {
+  const body = el(`
+    <div class="look-sheet">
+      <p class="look-note muted">Changes the board for everyone in this game. The next game gets another one by itself.</p>
+      <div class="theme-row" role="radiogroup" aria-label="Theme">
+        ${THEMES.map((t) => `<button class="theme-opt" data-theme-id="${t.id}" role="radio" data-look="${t.id}"><span class="theme-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>${t.icon} ${t.name}</b></button>`).join('')}
+      </div>
+    </div>`);
+  const paint = () =>
+    body.querySelectorAll<HTMLElement>('[data-theme-id]').forEach((b) => {
+      const on = b.dataset.themeId === theme();
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  body.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-theme-id]');
+    if (!b || b.dataset.themeId === theme()) return;
+    play('tap');
+    const r = await emit('game:theme', { gameId, theme: b.dataset.themeId });
+    if (!r.ok) showError(r.error);
+  });
+  // The server's word comes back to this phone like to every other.
+  const off = onLookChange(() => (body.isConnected ? paint() : off()));
+  paint();
+  modal({ title: '🎨 Board theme', body, actions: [{ label: 'Done' }] });
+}
+
 /** The menu of a running game, whichever game it is. */
 export function openGameMenu(v: MenuView): void {
   const body = el(`<div class="menu-list"></div>`);
-  body.appendChild(viewSwitch());
   const m = modal({ title: 'Game menu', body, actions: [{ label: 'Close' }] });
   const item = (label: string, fn: () => void) => {
     const b = el<HTMLButtonElement>(`<button class="menu-item">${label}</button>`);
@@ -70,7 +99,9 @@ export function openGameMenu(v: MenuView): void {
   };
   if (state.lobby) voiceMenu(body, m.close);
   if (canFullscreen() && !isFullscreen()) item('⛶ Fullscreen', () => void enterFullscreen());
-  item('🎨 Board themes', () => openLookSheet());
+  // The board's colours are everyone's: an admin's to change, and nobody else's menu has it.
+  const now = themeOf({ theme: theme() });
+  if (state.isAdmin && !v.finished) item(`🎨 Board theme for everyone: ${now.icon} ${now.name}`, () => openThemeSheet(v.gameId));
   item('📖 How to play', () => openHowToPlay(v.game));
   item('🏠 Back to home (game keeps running)', () => go('home'));
   // The host can ask everyone playing to abandon the game.

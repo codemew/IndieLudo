@@ -5,6 +5,7 @@ import { RELAY_LIMITS, SCHEMAS, matchesSchema, type Ack, type ClientToServer, ty
 import type { BoardSize } from '../shared/board.js';
 import type { Color } from '../shared/types.js';
 import { EMOTE_LIMITS, isReaction, isThrow } from '../shared/emotes.js';
+import { isTheme } from '../shared/themes.js';
 import type { Ctx } from './context.js';
 import type { Lobby } from './lobbies.js';
 import { AppError } from './errors.js';
@@ -312,6 +313,19 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
         return { ok: false, error: 'FORBIDDEN' };
       }
       return ctx.games.forceRoll(userId, sessionId, p);
+    });
+
+    // The board's theme is everyone's: only an admin changes it while a game is on.
+    on('game:theme', SCHEMAS.gameTheme, (p) => {
+      if (ctx.sessions.get(sessionId)?.is_admin !== 1) {
+        log(`[anticheat] user ${userId} tried to change the board without being an admin`);
+        return { ok: false, error: 'FORBIDDEN' };
+      }
+      if (!isTheme(p.theme)) return { ok: false, error: 'BAD_PAYLOAD' };
+      const game = managerOf(p.gameId).setTheme(p.gameId, p.theme);
+      if (!game) return { ok: false, error: 'NO_GAME' };
+      ctx.lobbies.setTheme(game.lobbyId, p.theme);
+      io.to(rooms.game(game.id)).emit('game:theme', { gameId: game.id, theme: p.theme });
     });
 
     on('game:resume', SCHEMAS.gameRef, (p) => {

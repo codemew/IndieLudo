@@ -204,7 +204,7 @@ export class ChessEngine {
     return readLines(out, count);
   }
 
-  /** What the position's evaluation is made of, without looking ahead; null in check (it isn't defined there). */
+  /** What the position's evaluation is made of, without looking ahead; null when the engine gives none. */
   async terms(fen: string, urgent = false): Promise<{ terms: Terms; total: number } | null> {
     const out = await this.ask([`position fen ${fen}`, 'eval'], (l) => /^(Total evaluation|Final evaluation)/.test(l), GRACE_MS, urgent);
     return readTerms(out);
@@ -222,9 +222,11 @@ export function readLines(out: readonly string[], count: number): Line[] {
   const best = new Map<number, Line>();
   let depth = 0;
   for (const l of out) {
-    const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+) (?!upperbound|lowerbound).*? pv (.+?)(?: bmc .*)?$/.exec(l);
+    const m = /^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+) (upperbound |lowerbound )?.*? pv (.+?)(?: bmc .*)?$/.exec(l);
     if (!m) continue;
-    const [, d, n, kind, score, pv] = m;
+    const [, d, n, kind, score, bound, pv] = m;
+    // For the best move only an exact score will do. The last of several often has just a limit ("no better than this"), and that is near enough.
+    if (bound && n === '1') continue;
     // A new round of deeper lines starts at the top again: moves can change places, so older ones further down are stale only once they are replaced.
     depth = Math.max(depth, Number(d));
     const value = Number(score);

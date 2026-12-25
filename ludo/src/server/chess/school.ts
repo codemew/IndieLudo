@@ -427,27 +427,30 @@ export class ChessSchool {
     const { version } = g;
     const last = this.moveAt(g, g.moves.length - 2);
     const ply = g.moves.at(-1)!;
-    const l = this.records.learner(g.userId);
     const end = this.ended(g, after);
     const best = look.lines[0];
+    if (this.closed) return;
     if (!best) return void this.go(g, after);
 
     // Compared at equal depth: the same engine, the same position, only this move.
     let mine = look.lines.find((x) => uciOf(x.moves[0]) === ply.uci);
     let reply: Judged['reply'] = null;
     if (!end) {
-      const nodes = this.nodes(l);
+      const nodes = this.nodes(this.records.learner(g.userId));
       const [answer, own] = await Promise.all([this.search(after, { nodes, ms: LOOK_MS }), mine ? undefined : this.search(before, { nodes: nodes / 2, ms: LOOK_MS, only: [ply.uci] })]);
-      if (g.version !== version) return;
+      if (this.closed || g.version !== version) return;
       reply = answer[0] ? await this.longer(after, answer[0]) : null;
-      if (g.version !== version) return;
+      if (this.closed || g.version !== version) return;
       mine ??= own?.[0];
       // A closer look found something in the answer that the first look missed.
       if (reply && (!mine || -reply.cp < mine.cp - 60)) mine = { cp: -reply.cp, ...(reply.mate !== undefined && { mate: -reply.mate }), moves: [m, ...reply.moves] };
     } else mine = { cp: end === 'mate' ? 100_000 : 0, moves: [m] };
 
     const same = uciOf(best.moves[0]) === ply.uci;
-    const lost = same || end === 'mate' ? 0 : Math.max(0, chance(best.cp) - chance(mine?.cp ?? best.cp));
+    const trap = this.trapAt(g, before);
+    // The answers to the traps were checked at leisure: they are right, whatever a quick look says.
+    const right = Boolean(trap?.answer.includes(moveSan(ply.san)));
+    const lost = same || right || end === 'mate' ? 0 : Math.max(0, chance(best.cp) - chance(mine?.cp ?? best.cp));
     const second = look.lines[1];
     const only = Boolean(second && (same || lost < 2.5) && chance(best.cp) - chance(second.cp) >= 18 && legalMoves(before).length > 2 && last?.to !== m.to);
     let verdict = verdictOf(lost, only);
@@ -462,12 +465,13 @@ export class ChessSchool {
     let reason = wrong ? (end === 'stalemate' ? STALEMATE : reasonFor(j)) : null;
     if (reason?.vague) {
       const why = await this.deeper(play(before, best.moves[0]), after, g.you);
-      if (g.version !== version) return;
+      if (this.closed || g.version !== version) return;
       if (why) reason = { ...reason, skill: why.skill, text: `${why.text} ${reason.text}` };
     }
+    // Read only now: while the engine was looking, the player may have changed something in it.
+    const l = this.records.learner(g.userId);
     // Without anything lost on the board it is a mistake at most, whatever the engine thinks of the plan.
     if (verdict === 'blunder' && reason && !reason.concrete && lost < 30) ply.verdict = verdict = 'mistake';
-    const trap = this.trapAt(g, before);
     const lesson = this.openingStep(g, before);
     const fell = trap?.bait.find((b) => moveSan(ply.san) === moveSan(b.move));
 
@@ -493,7 +497,7 @@ export class ChessSchool {
     if (trap && fell) {
       ply.note = note('trap', fell.why, { title: `🪤 ${trap.name}`, more: trap.learn, skill: trap.skills[0], ...(reply && { arrows: [[reply.moves[0].from, reply.moves[0].to]] as [number, number][] }) });
       g.chat = says.gotcha;
-    } else if (trap && (lost < 4 || trap.answer.includes(ply.san)) && g.trapsMet.at(-1) === trap.id && (this.isAim(g, trap) || trap.stage >= stageOf(ratingOf(l)))) {
+    } else if (trap && lost < 4 && g.trapsMet.at(-1) === trap.id && (this.isAim(g, trap) || trap.stage >= stageOf(ratingOf(l)))) {
       ply.note = note('star', trap.learn, { title: `🪤 Trap avoided: ${trap.name}`, skill: trap.skills[0] });
       g.chat = says.ouch;
     } else if (lesson) ply.note = this.openingNote(lesson, ply, lost, reason, before);
@@ -682,7 +686,8 @@ export class ChessSchool {
     this.records.save(g.userId, l);
     // What was said about the player's last move stays, if there is nothing more urgent.
     const urgent = words.some((w) => w.tone === 'trap');
-    const kept = g.say.filter((x) => (x.tone !== 'info' && !(urgent && (x.tone === 'trap' || x.tone === 'idea'))) || (g.moves.length <= g.given + 1 && !urgent));
+    const mine = g.moves.at(-2)?.note?.text;
+    const kept = g.say.filter((x) => ((x.tone !== 'info' || x.text === mine) && !(urgent && (x.tone === 'trap' || x.tone === 'idea'))) || (g.moves.length <= g.given + 1 && !urgent));
     g.say = [...words.filter((w) => w.tone === 'trap' || w.tone === 'warn'), ...kept.slice(0, 2), ...words.filter((w) => w.tone !== 'trap' && w.tone !== 'warn')].slice(0, 3);
     // Not a new version: a move made meanwhile is still good.
     this.save(g);

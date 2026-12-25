@@ -1,0 +1,682 @@
+/* The 3D table (board/stage.ts): a board that leans back, has an edge and a shadow, and holds
+   things that stand upright on it, whichever way it is turned. Every size here is in squares
+   (--cell-px), so it is the same on every phone. */
+
+.board-wrap {
+  position: relative;
+}
+.board-cam,
+.board-plane,
+.board-hud {
+  position: absolute;
+  inset: 0;
+}
+.board-hud {
+  pointer-events: none;
+  z-index: 40;
+}
+.board-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.is-flat .board-ground,
+.is-flat .board-slab {
+  display: none;
+}
+
+/* ---------- 3D ---------- */
+
+.wrap-3d {
+  touch-action: none;
+}
+/* The light on the table under the board. */
+.wrap-3d::before {
+  content: '';
+  position: absolute;
+  inset: 4% -10% -6%;
+  background: radial-gradient(50% 46% at 50% 58%, var(--table-glow, rgba(129, 140, 248, 0.28)), transparent 100%);
+  pointer-events: none;
+}
+.board.is-3d {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  touch-action: none;
+}
+.is-3d .board-plane {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.is-3d.orbiting {
+  cursor: grabbing;
+}
+.is-3d .board-svg {
+  border-radius: calc(var(--cell-px) * 0.35);
+  filter: none;
+}
+.board-slab,
+.board-ground {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Six slices make the thickness: the top one is lit, the others are the side. */
+.board-slab {
+  transform: translateZ(calc(var(--cell-px) * -0.09 * var(--i)));
+}
+.slab-face {
+  position: absolute;
+  inset: calc(var(--cell-px) * -0.24);
+  border-radius: calc(var(--cell-px) * 0.6);
+  background: var(--slab-side);
+}
+.slab-svg {
+  position: absolute;
+  inset: calc(var(--cell-px) * -0.24);
+  width: calc(100% + var(--cell-px) * 0.48);
+  height: calc(100% + var(--cell-px) * 0.48);
+  fill: var(--slab-side);
+  stroke: var(--slab-side);
+  stroke-linejoin: round;
+}
+.board-slab[style='--i:1'] .slab-face {
+  background: var(--slab-top);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.board-slab[style='--i:1'] .slab-svg {
+  fill: var(--slab-lit);
+  stroke: var(--slab-lit);
+}
+.board-ground {
+  transform: translateZ(calc(var(--cell-px) * -0.75)) translate(0, calc(var(--cell-px) * 0.5)) scale(1.02);
+  filter: blur(calc(var(--cell-px) * 0.55));
+  opacity: 0.55;
+}
+.board-ground .slab-face {
+  background: #000;
+}
+.board-ground .slab-svg {
+  fill: #000;
+  stroke: #000;
+}
+
+/* The layers on the board keep their depth, so what stands on them can stand. */
+.is-3d .token-layer,
+.is-3d .orb-layer,
+.is-3d .flag-layer,
+.is-3d .dice-layer,
+.is-3d .prop-layer {
+  transform-style: preserve-3d;
+}
+.is-3d .target-layer,
+.is-3d .portal-layer,
+.is-3d .hold-layer {
+  transform: translateZ(0.5px);
+}
+.is-3d .token-layer {
+  transform: translateZ(1px);
+}
+.is-3d .fx-layer {
+  transform: translateZ(1.5px);
+}
+/* Anything upright: hinged on the board at the bottom of its box, and turned to face you. */
+.is-3d .stand {
+  transform-origin: 50% 100%;
+  transform: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1));
+}
+
+/* ---------- Ludo's tokens as pawns ---------- */
+
+.tok-stand {
+  position: absolute;
+  inset: 0;
+}
+.tok-foot {
+  display: none;
+}
+.is-3d .token {
+  transform-style: preserve-3d;
+}
+.is-3d .token:disabled {
+  pointer-events: none;
+}
+/* The stand's box holds the whole pawn, foot to crown: 1.4 squares wide and 1.84 high, its bottom
+   edge just in front of the middle of the square. (Chrome cuts off what sticks out of the box of
+   something tilted, so nothing may.) */
+.is-3d .tok-stand {
+  inset: -100% -20% 16%;
+  transform-origin: 50% 100%;
+  transform: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1));
+}
+.is-3d .tok-squash {
+  transform-origin: 50% 100%;
+}
+.is-3d .tok-foot {
+  display: block;
+  position: absolute;
+  left: 16.4%;
+  bottom: 0;
+  width: 67.2%;
+  height: auto;
+  filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.9));
+}
+.pf-c {
+  fill: var(--c);
+}
+/* The head: the same round token as on the flat board, smaller, on the pawn's shoulders. */
+.is-3d .token .tok-body {
+  inset: 33.2% 28.6% 34.2%;
+  border-width: 1px;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0) 34%),
+    radial-gradient(circle at 66% 82%, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0) 30%),
+    radial-gradient(circle at 60% 118%, var(--cd) 0, rgba(0, 0, 0, 0) 70%),
+    var(--c);
+}
+.is-3d .tok-shadow {
+  left: 6%;
+  right: -26%;
+  top: 50%;
+  bottom: auto;
+  height: 46%;
+  opacity: 1;
+  transform-origin: 30% 50%;
+  background: radial-gradient(closest-side, rgba(10, 8, 2, 0.5), rgba(10, 8, 2, 0));
+}
+.is-3d .tok-stache {
+  left: 18.2%;
+  top: 24%;
+  width: 63.6%;
+  height: 48.4%;
+}
+.is-3d .tok-badge {
+  right: 8%;
+  top: 25%;
+  width: 33%;
+  height: 25%;
+}
+.is-3d .tok-crown {
+  left: 34%;
+  top: 14%;
+  transform: rotate(-6deg);
+}
+.is-3d .tok-emoji {
+  inset: 12% 5% 22%;
+  font-size: 84cqw;
+}
+/* Tappable: it hops on the spot, over the ring on the board. */
+.is-3d .token.legal .tok-body,
+.is-3d .token.legal.mate .tok-body {
+  animation: none;
+}
+.is-3d .token.legal .tok-squash {
+  animation: stand-hop 0.95s ease-in-out infinite;
+}
+.is-3d .token.legal.mate .tok-squash {
+  animation: stand-sway 1.3s ease-in-out infinite;
+}
+@keyframes stand-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  45% {
+    transform: translateY(-14%) scale(0.97, 1.06);
+  }
+}
+@keyframes stand-sway {
+  25% {
+    transform: rotate(-9deg);
+  }
+  75% {
+    transform: rotate(9deg);
+  }
+}
+/* My own cloaked token: the whole pawn is see-through, not only its head. */
+.is-3d .token.pw-cloak .tok-foot {
+  opacity: 0.45;
+}
+.is-3d .token.golden .pf-c {
+  fill: color-mix(in srgb, var(--c) 62%, #ffc400);
+}
+.is-3d .token.wildcard-glow .tok-foot {
+  filter: drop-shadow(0 0 6px var(--c));
+}
+/* Out of play: grey on each part, since fading the token itself would lay it flat on the board. */
+.board.is-3d.out-red .token.t-red,
+.board.is-3d.out-green .token.t-green,
+.board.is-3d.out-yellow .token.t-yellow,
+.board.is-3d.out-blue .token.t-blue,
+.board.is-3d.out-purple .token.t-purple,
+.board.is-3d.out-orange .token.t-orange {
+  opacity: 1;
+  filter: none;
+}
+.is-3d.out-red .t-red .tok-stand,
+.is-3d.out-green .t-green .tok-stand,
+.is-3d.out-yellow .t-yellow .tok-stand,
+.is-3d.out-blue .t-blue .tok-stand,
+.is-3d.out-purple .t-purple .tok-stand,
+.is-3d.out-orange .t-orange .tok-stand {
+  opacity: 0.5;
+  filter: grayscale(0.8);
+}
+
+/* A flag, a power-up and someone else's dice stand up too. */
+.is-3d .surrender-flag {
+  transform: translate(-25%, -70%) rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1));
+}
+.is-3d .base-dice {
+  width: calc(var(--cell-px) * 3.6);
+  height: calc(var(--cell-px) * 3.6);
+  margin: calc(var(--cell-px) * -1.8);
+  transform: translateZ(calc(var(--cell-px) * 1.7)) rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1));
+}
+.is-3d .base-dice.dice-hidden {
+  transform: translateZ(calc(var(--cell-px) * 4)) rotateX(calc(var(--tilt, 0deg) * -1)) scale(0.4) rotate(-25deg);
+}
+.is-3d .orb {
+  --up: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1));
+  animation: orb-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) both, orb-hover 3.2s ease-in-out 0.45s infinite;
+}
+.is-3d .base-dice .dice {
+  left: calc(50% - var(--size) / 2);
+  top: calc(50% - var(--size) / 2);
+}
+.is-3d .orb::after {
+  display: none;
+}
+/* Hovering over its star like a coin, turning a little to each side. */
+@keyframes orb-hover {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) translateZ(calc(var(--cell-px) * 0.5)) var(--up) rotateY(-38deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateZ(calc(var(--cell-px) * 0.85)) var(--up) rotateY(38deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-3d .orb {
+    transform: translate(-50%, -50%) translateZ(calc(var(--cell-px) * 0.5)) var(--up);
+    animation: none;
+  }
+  .is-3d .token.legal .tok-squash,
+  .is-3d .token.legal.mate .tok-squash {
+    animation: none;
+  }
+}
+
+/* ---------- portals ---------- */
+
+.portal-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.portal {
+  --po: #a855f7;
+  position: absolute;
+  width: calc(100% / var(--bw, 15));
+  height: calc(100% / var(--bh, 15));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #0b0620 18%, var(--po) 62%, transparent 74%);
+  box-shadow: 0 0 calc(var(--cell-px, 24px) * 0.35) var(--po);
+}
+.portal.po-1 {
+  --po: #06b6d4;
+}
+.portal.po-2 {
+  --po: #f59e0b;
+}
+.portal i {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: calc(var(--cell-px, 24px) * 0.09) solid transparent;
+  border-top-color: #fff;
+  border-left-color: color-mix(in srgb, var(--po) 60%, #fff);
+  animation: swirl 1.5s linear infinite;
+}
+.portal i:nth-child(2) {
+  inset: 24%;
+  animation-duration: 1.05s;
+}
+.portal i:nth-child(3) {
+  inset: 37%;
+  animation-duration: 0.7s;
+}
+@keyframes swirl {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+.burst.t-portal {
+  --c: #c084fc;
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal i {
+    animation: none;
+  }
+}
+
+/* ---------- themes: the board, its edge and the table (look.ts) ---------- */
+
+.screen,
+.theme-opt {
+  --slab-top: linear-gradient(135deg, #f7ead0, #d9bd8a);
+  --slab-lit: #e8d2a6;
+  --slab-side: #a57c47;
+  --star: #a8a29e;
+  --yard-in: #ffffff;
+}
+[data-look='wood'] {
+  --board-bg: #d8ab6c;
+  --cell: #f6e2bd;
+  --grid: #a9793f;
+  --star: #a9793f;
+  --yard-in: #f0d7aa;
+  --slab-top: linear-gradient(135deg, #b97f45, #7b4a21);
+  --slab-lit: #9a6532;
+  --slab-side: #5a3416;
+  --table-glow: rgba(214, 158, 86, 0.3);
+}
+[data-look='midnight'] {
+  --board-bg: #10163a;
+  --cell: #1d2654;
+  --grid: #4754a8;
+  --star: #9aa8ff;
+  --yard-in: #161d45;
+  --slab-top: linear-gradient(135deg, #5561d6, #2a2f78);
+  --slab-lit: #434db5;
+  --slab-side: #191d52;
+  --table-glow: rgba(99, 102, 241, 0.5);
+}
+[data-look='candy'] {
+  --board-bg: #ffe3f1;
+  --cell: #fff7fb;
+  --grid: #f2a9cc;
+  --star: #e879b0;
+  --yard-in: #fff0f8;
+  --slab-top: linear-gradient(135deg, #ffb3d9, #ff7ab8);
+  --slab-lit: #ff9bcb;
+  --slab-side: #d64a8f;
+  --table-glow: rgba(255, 122, 184, 0.38);
+}
+[data-look='marble'] {
+  --board-bg: #e9ecf1;
+  --cell: #fbfcfe;
+  --grid: #b3bbc8;
+  --star: #8b95a7;
+  --yard-in: #f4f6fa;
+  --slab-top: linear-gradient(135deg, #ffffff, #b9c1cd);
+  --slab-lit: #dfe4eb;
+  --slab-side: #7d8797;
+  --table-glow: rgba(203, 213, 225, 0.3);
+}
+.b-inner {
+  fill: var(--yard-in);
+}
+.star {
+  stroke: var(--star);
+}
+
+.look-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.look-note {
+  margin: 0;
+  font-size: 14px;
+}
+.theme-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+.theme-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 14px;
+}
+.theme-opt.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* A little board on its edge, in the theme's own colours. */
+.theme-chip {
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: 3px;
+  width: 58px;
+  height: 58px;
+  padding: 5px;
+  border-radius: 9px;
+  background: var(--board-bg);
+  border: 3px solid var(--slab-lit);
+  box-shadow: 0 6px 0 var(--slab-side), 0 12px 14px rgba(0, 0, 0, 0.35);
+  transform: perspective(240px) rotateX(28deg);
+}
+.theme-chip i {
+  border-radius: 4px;
+  background: var(--cell);
+  box-shadow: inset 0 0 0 1px var(--grid);
+}
+.theme-chip i:nth-child(1) {
+  background: var(--red);
+}
+.theme-chip i:nth-child(4) {
+  background: var(--blue);
+}
+
+/* ---------- reactions and thrown things (emoteUi.ts) ---------- */
+
+.emote-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 60;
+}
+.emote-layer > * {
+  position: absolute;
+}
+.emote-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 46px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+  animation: emote-pop 2.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.emote-pop {
+  --dy: 62px;
+}
+.emote-pop.up {
+  --dy: -62px;
+}
+.emote-pop small,
+.emote-throw small {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  white-space: nowrap;
+}
+@keyframes emote-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(0) rotate(-30deg);
+  }
+  14% {
+    transform: translate(-50%, calc(-50% + var(--dy))) scale(1.5) rotate(8deg);
+  }
+  24%,
+  46% {
+    transform: translate(-50%, calc(-50% + var(--dy))) scale(1.1) rotate(-7deg);
+  }
+  35%,
+  57% {
+    transform: translate(-50%, calc(-50% + var(--dy))) scale(1.2) rotate(7deg);
+  }
+  82% {
+    transform: translate(-50%, calc(-50% + var(--dy))) scale(1.1) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, calc(-50% + var(--dy) * 1.4)) scale(0.6);
+    opacity: 0;
+  }
+}
+.emote-mini {
+  --dy: 190px;
+  font-size: 20px;
+  opacity: 0;
+  animation: emote-mini 1.6s ease-out var(--d) both;
+}
+.emote-mini.up {
+  --dy: -190px;
+}
+@keyframes emote-mini {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+    opacity: 0;
+  }
+}
+.emote-throw {
+  display: grid;
+  justify-items: center;
+  font-size: 38px;
+  line-height: 1;
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.4));
+}
+.emote-splat {
+  font-size: 58px;
+  line-height: 1;
+  animation: emote-splat 1.3s ease-out both;
+}
+@keyframes emote-splat {
+  0% {
+    transform: translate(-50%, -50%) scale(0.3, 0.2);
+  }
+  12% {
+    transform: translate(-50%, -50%) scale(1.5, 1.1);
+  }
+  25%,
+  60% {
+    transform: translate(-50%, -50%) scale(1.15, 1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, 0) scale(1, 1.6);
+    opacity: 0;
+  }
+}
+.emote-bit {
+  font-size: 17px;
+  line-height: 1;
+  animation: emote-bit 0.75s cubic-bezier(0.1, 0.7, 0.4, 1) both;
+}
+@keyframes emote-bit {
+  from {
+    transform: translate(-50%, -50%) rotate(var(--a)) translateX(6px) scale(1);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(var(--a)) translateX(74px) scale(0.3);
+    opacity: 0;
+  }
+}
+.emote-tray {
+  position: absolute;
+  right: calc(10px + var(--sar));
+  top: calc(var(--sat) + 62px);
+  z-index: 70;
+  width: min(330px, calc(100% - 20px));
+  padding: 12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.7);
+  transform-origin: 80% 0;
+  animation: tray-in 0.2s cubic-bezier(0.2, 1.1, 0.4, 1);
+}
+@keyframes tray-in {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+.emote-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 6px;
+}
+.emote-btn {
+  height: 46px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--surface-2);
+  font-size: 25px;
+  line-height: 1;
+  transition: transform 0.12s ease;
+}
+.emote-btn:active {
+  transform: scale(0.85);
+}
+.emote-cap {
+  margin: 10px 2px 6px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--muted);
+}
+.emote-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.emote-who[hidden] {
+  display: none;
+}
+.emote-item {
+  font-size: 22px;
+}
+.who-btn {
+  --c: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 18%, var(--surface));
+  font-size: 14px;
+  font-weight: 700;
+}
+.who-btn .pchip-dot {
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+}

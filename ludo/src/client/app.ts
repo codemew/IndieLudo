@@ -1,5 +1,6 @@
-import type { GameUpdate, Hello, RollUpdate } from '../shared/protocol.js';
+import type { Emote, GameUpdate, Hello, RollUpdate, TableUpdate } from '../shared/protocol.js';
 import { applyRollUpdate } from '../shared/rollUpdate.js';
+import type { PublicTable } from '../shared/tables.js';
 import type { AbandonVoteEnd, PublicGameState, PublicLobby } from '../shared/types.js';
 import { ApiError, api } from './api.js';
 import { noteServerTime } from './clock.js';
@@ -24,6 +25,17 @@ export function setGameHandler(fn: ((u: GameUpdate) => void) | null): void {
 let rollHandler: ((u: RollUpdate) => void) | null = null;
 export function setRollHandler(fn: ((u: RollUpdate) => void) | null): void {
   rollHandler = fn;
+}
+
+/** The Snakes & Ladders or Business screen, while mounted. */
+let tableHandler: ((u: TableUpdate) => void) | null = null;
+export function setTableHandler(fn: ((u: TableUpdate) => void) | null): void {
+  tableHandler = fn;
+}
+/** Whichever game screen is mounted shows reactions and thrown things. */
+let emoteHandler: ((e: Emote) => void) | null = null;
+export function setEmoteHandler(fn: ((e: Emote) => void) | null): void {
+  emoteHandler = fn;
 }
 
 let firstHello = true;
@@ -94,6 +106,8 @@ function connectSocket(token: string): void {
       s.on('lobby:swapEnded', (e) => onSwapEnded(e));
       s.on('game:state', (u) => onGameUpdate(u));
       s.on('game:roll', (u) => onRollUpdate(u));
+      s.on('table:state', (u) => onTableUpdate(u));
+      s.on('game:emote', (e) => emoteHandler?.(e));
       s.on('game:forced', (u) => update({ forcedRoll: u.value ? { gameId: u.gameId, value: u.value } : null }));
       s.on('game:abandonVote', (v) => update({ abandonVote: v }));
       s.on('game:abandonVoteEnd', (e) => onVoteEnd(e));
@@ -129,6 +143,10 @@ async function onHello(h: Hello): Promise<void> {
     onGameUpdate({ state: h.game });
     return;
   }
+  if (h.table) {
+    onTableUpdate({ state: h.table });
+    return;
+  }
   // No running game: maybe ours ended while we were away.
   const lastGame = state.game?.id ?? storage.get(KEYS.lastGame);
   if (lastGame) {
@@ -141,7 +159,22 @@ async function onHello(h: Hello): Promise<void> {
     }
     storage.remove(KEYS.lastGame);
   }
-  if (wasFirst || currentScreen() === 'game') go(h.lobby ? 'lobby' : 'home');
+  const lastTable = state.table?.id ?? storage.get(KEYS.lastTable);
+  if (lastTable) {
+    const r = await emit<PublicTable>('table:resume', { gameId: lastTable });
+    if (r.ok && r.data?.finished) return onTableUpdate({ state: r.data });
+    storage.remove(KEYS.lastTable);
+  }
+  if (wasFirst || inGame()) go(h.lobby ? 'lobby' : 'home');
+}
+
+/** Whether a game is on the screen, whichever it is. */
+const inGame = (): boolean => ['game', 'snakes', 'business'].includes(currentScreen() ?? '');
+
+/** No game any more: nothing to come back to. */
+function forgetGames(): void {
+  storage.remove(KEYS.lastGame);
+  storage.remove(KEYS.lastTable);
 }
 
 /** Set by `lobby:closed` just before the lobby state goes null: who closed it. */
@@ -156,11 +189,11 @@ function onVoteEnd(e: { gameId: string } & AbandonVoteEnd): void {
 
 /** Everyone agreed: the game is abandoned. Back to the lobby; nobody won and it isn't in the match history. */
 function onAbandoned(gameId: string): void {
-  if (state.game?.id !== gameId && storage.get(KEYS.lastGame) !== gameId) return;
-  storage.remove(KEYS.lastGame);
-  update({ game: null, abandonVote: null });
+  if (![state.game?.id, state.table?.id, storage.get(KEYS.lastGame), storage.get(KEYS.lastTable)].includes(gameId)) return;
+  forgetGames();
+  update({ game: null, table: null, abandonVote: null });
   toast('Game abandoned: everyone agreed. No winner, and it is not in the match history.', 'info', 4500);
-  if (currentScreen() === 'game' || currentScreen() === 'results') go(state.lobby ? 'lobby' : 'home');
+  if (inGame() || currentScreen() === 'results') go(state.lobby ? 'lobby' : 'home');
 }
 
 function onLobbyState(l: PublicLobby | null): void {
@@ -176,13 +209,14 @@ function onLobbyState(l: PublicLobby | null): void {
   // We didn't leave: we were removed, or the host or an admin closed the lobby. Players may be on
   // the home screen while in a lobby, so they're told wherever they are.
   const screen = currentScreen();
-  if (screen === 'game') {
+  const playing = inGame();
+  if (playing) {
     // A running game goes on for the others (a player can't be removed from one); only a closed lobby ends it here.
     if (!by) return;
-    storage.remove(KEYS.lastGame);
-    update({ game: null });
+    forgetGames();
+    update({ game: null, table: null });
   }
-  if (screen === 'lobby' || screen === 'game') go('home');
+  if (screen === 'lobby' || playing) go('home');
   const text = by === 'admin' ? 'An admin closed the lobby.' : by === 'host' ? `${had.name} was closed by the host.` : 'You were removed from the lobby.';
   toast(text, by ? 'error' : 'info', 3000);
 }
@@ -196,7 +230,8 @@ function onGameUpdate(u: GameUpdate): void {
     return;
   }
   const isNew = state.game?.id !== u.state.id;
-  update({ game: u.state });
+  storage.remove(KEYS.lastTable);
+  update({ game: u.state, table: null });
   const screen = currentScreen();
   if (u.state.finished) {
     if (screen !== 'results' && screen !== 'admin') go('results');
@@ -205,6 +240,20 @@ function onGameUpdate(u: GameUpdate): void {
   // A new game (or one starting from the lobby) opens the board; a player who went home
   // on purpose stays there and can resume from the lobby card.
   if (isNew || screen === 'lobby') go('game');
+}
+
+/** Snakes & Ladders and Business: the same, on their own screens. */
+function onTableUpdate(u: TableUpdate): void {
+  noteServerTime(u.state.serverNow);
+  storage.set(KEYS.lastTable, u.state.id);
+  if (tableHandler && state.table?.id === u.state.id) return tableHandler(u);
+  const isNew = state.table?.id !== u.state.id;
+  storage.remove(KEYS.lastGame);
+  update({ table: u.state, game: null });
+  const screen = currentScreen();
+  if (u.state.finished) {
+    if (screen !== 'results' && screen !== 'admin') go('results');
+  } else if (isNew || screen === 'lobby') go(u.state.kind);
 }
 
 /** Someone else rolled. Off the game screen there's nothing to animate: just keep the state current. */
@@ -219,8 +268,15 @@ function onRollUpdate(u: RollUpdate): void {
 
 /** Coming back to the foreground: refetch the game in case updates were missed. */
 export async function resyncGame(): Promise<void> {
+  if (!isConnected()) return;
+  const t = state.table;
+  if (t && !t.finished) {
+    const r = await emit<PublicTable>('table:resume', { gameId: t.id });
+    if (r.ok && r.data) onTableUpdate({ state: r.data });
+    return;
+  }
   const g = state.game;
-  if (!g || g.finished || !isConnected()) return;
+  if (!g || g.finished) return;
   const r = await emit<PublicGameState>('game:resume', { gameId: g.id });
   if (r.ok && r.data) onGameUpdate({ state: r.data });
 }

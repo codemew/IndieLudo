@@ -19,6 +19,7 @@ vi.mock('../../../src/client/app.js', () => ({
   setRollHandler: (fn: typeof app.roll) => (app.roll = fn),
   showError: (code: string) => app.errors.push(code),
   resyncGame: () => void app.resyncs++,
+  setEmoteHandler: vi.fn(),
 }));
 const sounds = vi.hoisted(() => [] as string[]);
 vi.mock('../../../src/client/sound.js', () => ({ play: (s: string) => sounds.push(s), isMuted: () => false, setMuted: vi.fn(), unlock: vi.fn(), installUnlockListeners: vi.fn(), audioContext: () => null }));

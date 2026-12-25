@@ -13,12 +13,20 @@ let tempo = 1;
 export function setTempo(t: number): void {
   tempo = t;
 }
+/**
+ * Whether this piece stands on a 3D board (stage.ts). There it is moved along the board flat, and
+ * jumps, tumbles and spins happen in its upright stand, so "up" is really up.
+ */
+const stands = (el: HTMLElement): boolean => Boolean(el.closest('.is-3d'));
+
 /** A duration at the current tempo. */
 export const atTempo = (ms: number): number => ms * tempo;
 
 export interface HopOptions {
   /** The moving token's captures: more makes it slower and heavier (shared/heft.ts). */
   kills?: number;
+  /** How long each square takes, for a game with a pace of its own (default: Ludo's, by weight). */
+  stepMs?: number;
   /** Leaving base is one longer jump. */
   fromBase?: boolean;
   /** Called as it lands on each square. */
@@ -47,7 +55,7 @@ export async function hop(el: HTMLElement, from: Cell, cells: Cell[], opts: HopO
   try {
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
-      const ms = reducedMotion() ? 30 : atTempo(hopMs(k) * (opts.fromBase && i === 0 ? BASE_EXIT_HOPS : 1));
+      const ms = reducedMotion() ? 30 : atTempo((opts.stepMs ?? hopMs(k)) * (opts.fromBase && i === 0 ? BASE_EXIT_HOPS : 1));
       const land = setTimeout(() => opts.onStep?.(i, c), ms * 0.8);
       try {
         await hopOnce(el, squash, shadow, prev, c, ms, k, i, i === 0 && opts.startAt ? tf(opts.startAt.x, opts.startAt.y, opts.startAt.scale) : tf(prev[0], prev[1], 1));
@@ -87,14 +95,29 @@ export async function float(el: HTMLElement, from: Cell, cells: Cell[], opts: { 
     }
     const duration = atTempo(opts.pushMs + opts.stepMs * cells.length);
     const push = opts.pushMs / (opts.pushMs + opts.stepMs * cells.length);
+    const up = stands(el);
+    if (up) {
+      // Drifting well above the board, turning slowly over.
+      el.querySelector<HTMLElement>('.tok-squash')?.animate(
+        [
+          { transform: 'translateY(0) rotate(0deg)' },
+          { transform: 'translateY(-49%) rotate(-14deg)', offset: push },
+          { transform: 'translateY(-66%) rotate(18deg)', offset: push + (1 - push) * 0.35 },
+          { transform: 'translateY(-46%) rotate(-12deg)', offset: push + (1 - push) * 0.7 },
+          { transform: 'translateY(0) rotate(0deg)' },
+        ],
+        { duration, easing: 'ease-in-out' },
+      );
+    }
     // Each square reached at an even share of the drift after the push-off; tumbling one way and back.
     const frames: Keyframe[] = points.map((c, i) => {
+      if (up) return { offset: i === 0 ? 0 : push + ((1 - push) * i) / cells.length, transform: tf(c[0], c[1]) };
       const t = i === 0 ? 0 : push + ((1 - push) * i) / cells.length;
       const tilt = i === 0 || i === cells.length ? 0 : (i % 2 ? -1 : 1) * 14;
       const lift = i === 0 || i === cells.length ? 0 : -0.18;
       return { offset: t, transform: `${tf(c[0], c[1] + lift, i === 0 || i === cells.length ? 1 : 1.12)} rotate(${tilt}deg)` };
     });
-    frames.splice(1, 0, { offset: push, transform: `${tf(from[0], from[1] - 0.22, 1.15)} rotate(-8deg)` });
+    frames.splice(1, 0, { offset: push, transform: up ? tf(from[0], from[1]) : `${tf(from[0], from[1] - 0.22, 1.15)} rotate(-8deg)` });
     cells.forEach((c, i) => setTimeout(() => opts.onStep?.(i, c), push * duration + ((1 - push) * duration * (i + 1)) / cells.length - 40));
     await el.animate(frames, { duration, easing: 'cubic-bezier(0.37, 0, 0.63, 1)', fill: 'forwards' }).finished;
   } catch {
@@ -113,12 +136,13 @@ function hopOnce(el: HTMLElement, squash: HTMLElement | null, shadow: HTMLElemen
   if (reducedMotion() || !squash) {
     return el.animate([{ transform: start }, { transform: tf(b[0], b[1], 1) }], opts).finished;
   }
+  const up = stands(el);
   // Across the board: hold during the crouch, travel in the air, arrive on landing.
   el.animate(
     [
       { transform: start, offset: 0 },
       { transform: start, offset: 0.2, easing: 'cubic-bezier(.3,.1,.5,1)' },
-      { transform: tf(mid[0], mid[1], 1.12), offset: 0.5 },
+      { transform: tf(mid[0], mid[1], up ? 1 : 1.12), offset: 0.5 },
       { transform: tf(b[0], b[1], 1), offset: 0.8 },
       { transform: tf(b[0], b[1], 1), offset: 1 },
     ],
@@ -126,15 +150,17 @@ function hopOnce(el: HTMLElement, squash: HTMLElement | null, shadow: HTMLElemen
   );
   const crouch = 0.08 + 0.035 * k;
   const thump = 0.12 + 0.05 * k;
-  const lift = Math.max(14, 38 - 4.5 * k); // % of the token: heavier tokens hop lower
+  // % of the token, or on a 3D board of its stand, nearly two squares high: there a hop is a real leap.
+  // Heavier tokens hop lower.
+  const lift = Math.max(14, 38 - 4.5 * k) * (up ? 1.15 : 1);
   const sway = (n % 2 ? 1 : -1) * (1.5 + 3.2 * k);
   shadow?.animate(
     [
-      { opacity: 0, transform: 'scale(1)', offset: 0 },
-      { opacity: 0.5, transform: `scale(${1 + crouch * 0.6})`, offset: 0.2 },
+      { opacity: up ? 1 : 0, transform: 'scale(1)', offset: 0 },
+      { opacity: up ? 1 : 0.5, transform: `scale(${1 + crouch * 0.6})`, offset: 0.2 },
       { opacity: 0.3, transform: 'scale(0.6)', offset: 0.5 },
-      { opacity: 0.55, transform: `scale(${1 + thump * 0.8})`, offset: 0.8 },
-      { opacity: 0, transform: 'scale(1)', offset: 1 },
+      { opacity: up ? 1 : 0.55, transform: `scale(${1 + thump * 0.8})`, offset: 0.8 },
+      { opacity: up ? 1 : 0, transform: 'scale(1)', offset: 1 },
     ],
     opts,
   );
@@ -197,6 +223,7 @@ function settle(squash: HTMLElement, k: number): Promise<unknown> {
  */
 export async function slide(el: HTMLElement, from: Cell, to: Cell, ms: number, opts: { knocked?: boolean } = {}): Promise<void> {
   const still = reducedMotion();
+  if (!still && stands(el)) return thrown(el, from, to, ms, Boolean(opts.knocked));
   const mid: Cell = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
   // The blow comes along the line of the move's last hop, which we don't know here: recoil upwards.
   const frames: Keyframe[] =
@@ -224,6 +251,116 @@ export async function slide(el: HTMLElement, from: Cell, to: Cell, ms: number, o
   if (opts.knocked && !still) squashOnce(el, 0.16, 260);
 }
 
+/**
+ * On a 3D board: through the air in an arc, higher the further it goes. `knocked`: it was hit, and
+ * tumbles head over heels all the way.
+ */
+async function thrown(el: HTMLElement, from: Cell, to: Cell, ms: number, knocked: boolean): Promise<void> {
+  const far = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const high = Math.min(230, 70 + far * 15); // % of the stand, which is nearly two squares high
+  const turns = knocked ? (to[0] < from[0] ? -720 : 720) : 0;
+  const duration = atTempo(ms);
+  // Turned about its middle, not its foot.
+  const pose = (up: number, deg: number, by = 1) => `translateY(${-up}%) translateY(-33%) rotate(${deg}deg) scale(${by}) translateY(33%)`;
+  const squash = el.querySelector<HTMLElement>('.tok-squash');
+  el.style.zIndex = '31';
+  el.classList.add('airborne');
+  const flight = el.animate([{ transform: tf(from[0], from[1]) }, { transform: tf(from[0], from[1]), offset: knocked ? 0.08 : 0 }, { transform: tf(to[0], to[1]), offset: 0.94 }, { transform: tf(to[0], to[1]) }], { duration, easing: 'linear', fill: 'forwards' });
+  squash?.animate(
+    [
+      { transform: knocked ? 'scale(1.35, 0.6)' : pose(0, 0), offset: 0, easing: 'cubic-bezier(.1,.8,.4,1)' },
+      { transform: pose(high, turns * 0.45, 1.15), offset: 0.48, easing: 'cubic-bezier(.6,0,.9,.4)' },
+      { transform: pose(0, turns), offset: 0.94 },
+      { transform: pose(0, turns), offset: 1 },
+    ],
+    { duration },
+  );
+  try {
+    await flight.finished;
+  } catch {
+    /* cancelled */
+  } finally {
+    el.style.transform = tf(to[0], to[1], 1);
+    flight.cancel();
+    el.style.zIndex = '';
+    el.classList.remove('airborne');
+  }
+  squashOnce(el, 0.24, 300);
+}
+
+/**
+ * Along a line of points in one go: up a ladder (`climb`: rung by rung) or down through a snake
+ * (`swallow`: gulped at the head, squeezed along its body and spat out at the tail).
+ */
+export async function follow(el: HTMLElement, points: readonly Cell[], ms: number, how: 'climb' | 'swallow'): Promise<void> {
+  const to = points[points.length - 1];
+  const squash = el.querySelector<HTMLElement>('.tok-squash');
+  const duration = reducedMotion() ? 60 : atTempo(ms);
+  // The gulp and the pop take the first and last sixth; the ride is in between.
+  const [start, end] = how === 'swallow' ? [0.17, 0.86] : [0, 0.94];
+  const frames: Keyframe[] = [{ transform: tf(points[0][0], points[0][1]), offset: 0 }];
+  points.forEach(([x, y], i) => frames.push({ transform: tf(x, y), offset: start + ((end - start) * i) / (points.length - 1) }));
+  frames.push({ transform: tf(to[0], to[1]), offset: 1 });
+  el.style.zIndex = '31';
+  el.classList.add('airborne');
+  const ride = el.animate(frames, { duration, fill: 'forwards' });
+  if (squash && !reducedMotion()) {
+    const rungs = Math.max(3, Math.round(ms / 160));
+    squash.animate(
+      how === 'climb'
+        ? Array.from({ length: rungs * 2 + 1 }, (_, i) => ({ transform: i % 2 ? `translateY(-26%) scale(0.95, 1.06) rotate(${i % 4 === 1 ? 7 : -7}deg)` : 'translateY(-12%) scale(1.04, 0.95)' })).concat([{ transform: 'translateY(0) scale(1)' }])
+        : [
+            { transform: 'translateY(0) scale(1)', offset: 0 },
+            { transform: 'translateY(-34%) scale(1.1) rotate(160deg)', offset: 0.1 },
+            { transform: 'translateY(-4%) scale(0.42) rotate(180deg)', offset: 0.17 },
+            { transform: 'translateY(-6%) scale(0.5, 0.4) rotate(200deg)', offset: 0.35 },
+            { transform: 'translateY(-4%) scale(0.4, 0.5) rotate(160deg)', offset: 0.55 },
+            { transform: 'translateY(-6%) scale(0.5, 0.4) rotate(200deg)', offset: 0.72 },
+            { transform: 'translateY(0) scale(0.42) rotate(180deg)', offset: 0.86 },
+            { transform: 'translateY(-30%) scale(1.15) rotate(340deg)', offset: 0.94 },
+            { transform: 'translateY(0) scale(1) rotate(360deg)', offset: 1 },
+          ],
+      { duration, easing: 'linear' },
+    );
+  }
+  try {
+    await ride.finished;
+  } catch {
+    /* cancelled by a resync */
+  } finally {
+    el.style.transform = tf(to[0], to[1], 1);
+    ride.cancel();
+    el.style.zIndex = '';
+    el.classList.remove('airborne');
+  }
+  squashOnce(el, 0.2, 260);
+}
+
+/**
+ * Portals: the token spins down into the swirl on one square and shoots up out of its twin.
+ */
+export async function warp(el: HTMLElement, from: Cell, to: Cell, ms: number): Promise<void> {
+  const squash = el.querySelector<HTMLElement>('.tok-squash');
+  const half = (reducedMotion() ? 80 : atTempo(ms)) / 2;
+  el.style.zIndex = '31';
+  try {
+    if (squash && !reducedMotion()) {
+      await squash.animate([{ transform: 'scale(1) rotate(0deg)' }, { transform: 'translateY(-16%) scale(1.15) rotate(60deg)', offset: 0.25 }, { transform: 'translateY(10%) scale(0.02) rotate(900deg)' }], { duration: half, easing: 'ease-in', fill: 'forwards' }).finished;
+    } else await new Promise((r) => setTimeout(r, half));
+    el.style.transform = tf(to[0], to[1], 1);
+    el.getAnimations().forEach((a) => a.cancel());
+    if (squash && !reducedMotion()) {
+      await squash.animate([{ transform: 'translateY(10%) scale(0.02) rotate(-540deg)' }, { transform: 'translateY(-60%) scale(1.15) rotate(0deg)', offset: 0.55, easing: 'ease-in' }, { transform: 'translateY(0) scale(1.25, 0.75)', offset: 0.85 }, { transform: 'translateY(0) scale(1)' }], { duration: half, easing: 'ease-out', fill: 'forwards' }).finished;
+    }
+  } catch {
+    /* cancelled by a resync */
+  } finally {
+    el.style.transform = tf(to[0], to[1], 1);
+    squash?.getAnimations().forEach((a) => a.cancel());
+    el.style.zIndex = '';
+  }
+}
+
 /** One quick squash and rebound of a token where it stands (it landed, or was pressed). */
 export function squashOnce(el: HTMLElement, by: number, ms: number): void {
   if (reducedMotion()) return;
@@ -243,6 +380,35 @@ export function squashOnce(el: HTMLElement, by: number, ms: number): void {
  * arc across the board and drops heavily into its base slot.
  */
 export async function fly(el: HTMLElement, from: Cell, to: Cell, ms: number): Promise<void> {
+  if (stands(el) && !reducedMotion()) {
+    // On a 3D board it goes up like a rocket, spinning, and comes down on its base like a hammer.
+    el.classList.add('flying');
+    el.style.zIndex = '32';
+    const duration = atTempo(ms);
+    const flight = el.animate([{ transform: tf(from[0], from[1]) }, { transform: tf(from[0], from[1]), offset: 0.3, easing: 'ease-in-out' }, { transform: tf(to[0], to[1]), offset: 0.82 }, { transform: tf(to[0], to[1]) }], { duration, fill: 'forwards' });
+    el.querySelector<HTMLElement>('.tok-squash')?.animate(
+      [
+        { transform: 'translateY(0) scale(1.2, 0.7) rotateY(0deg)', easing: 'cubic-bezier(.2,.9,.4,1)' },
+        { transform: 'translateY(-140%) scale(1.5) rotateY(720deg)', offset: 0.35, easing: 'ease-in-out' },
+        { transform: 'translateY(-205%) scale(1.6) rotateY(1260deg)', offset: 0.68, easing: 'cubic-bezier(.7,0,1,.6)' },
+        { transform: 'translateY(0) scale(1.1) rotateY(1800deg)', offset: 0.93 },
+        { transform: 'translateY(0) scale(1.4, 0.6) rotateY(1800deg)', offset: 0.96 },
+        { transform: 'translateY(0) scale(1) rotateY(1800deg)' },
+      ],
+      { duration },
+    );
+    try {
+      await flight.finished;
+    } catch {
+      /* cancelled */
+    } finally {
+      el.style.transform = tf(to[0], to[1], 1);
+      flight.cancel();
+      el.style.zIndex = '';
+      el.classList.remove('flying');
+    }
+    return;
+  }
   const peak: Cell = [(from[0] + to[0]) / 2, Math.min(from[1], to[1]) - 2.5];
   const at = (t: number): Cell => [(1 - t) ** 2 * from[0] + 2 * (1 - t) * t * peak[0] + t * t * to[0], (1 - t) ** 2 * from[1] + 2 * (1 - t) * t * peak[1] + t * t * to[1]];
   const frames: Keyframe[] = [

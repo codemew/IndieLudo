@@ -34,6 +34,11 @@ export const KEYS = {
   a2hsDismissed: 'ludo.a2hsDismissed',
   wildcardTip: 'ludo.wildcardTipShown',
   listenVolume: 'ludo.listenVolume',
+  /** The last game of Snakes & Ladders or Business this phone was in (lastGame is for Ludo). */
+  lastTable: 'ludo.lastTableId',
+  theme: 'ludo.boardTheme',
+  /** '1': the flat board instead of the 3D one. */
+  flatBoard: 'ludo.flatBoard',
 };
 
 /** UUID for action ids; falls back to getRandomValues outside a secure context. */

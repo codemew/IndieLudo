@@ -1,5 +1,23 @@
 # Changelog
 
+## 6.0.0
+
+### Added
+- **♟️ Chess.** The fourth game, on the 3D board with a full set of standing pieces, or in 2D. Tap a piece and a square, drag it, or use the keyboard.
+- **The chess school: you against the computer, with a teacher beside you.** He asks before a move, explains after it, stops the game at a mistake and lets you try again, and never simply plays for you. How much he says depends on how well you play and on what you have shown you know.
+  - **Hints in steps**, fewer for stronger players. A beginner is told the answer in the end; the position then comes back as an exercise.
+  - **47 skills, followed one by one.** What you have learned he stops repeating, and its tips go a level deeper. What you miss again goes back on the list.
+  - **Your own mistakes as exercises** after 1, 3, 8 and 21 days.
+  - **Eleven opponents with their own style and openings**, from 400 to 2800, met one after the other at your strength.
+  - **27 traps, 26 openings, 58 lessons in five stages, 13 classic games** and more than 4,000 exercises. Every trap, lesson and opening line is checked against the engine by the tests.
+  - **After a game:** accuracy, key moments, a graph of your chances, every move explained, and what to do next. The front page says what the teacher has noticed about your play and makes a plan.
+- **Chess for two in a lobby**, with five clocks, draw offers, spectators and voice chat. No tips there, no engine, and the school is closed to you while you play a person. A bot can take the second seat, at one of six strengths.
+- Stockfish 10 runs on the server in processes of its own (npm package `stockfish`, GPL), at low priority. No online service is used. `chess:*` events for the school; `table:act {act: 'move', uci}`, `offer`, `accept` and `refuse` for two players; `lobby:rules {clock, level}`.
+
+### Changed
+- **The match history and the results know draws.**
+- The home screen shows four games, two by two on a phone.
+
 ## 5.1.0
 
 ### Changed

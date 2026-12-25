@@ -35,7 +35,8 @@ describe('traps', () => {
       const after = async (san: string) => -(await value(toFen(play(end, moveFromSan(end, san)!)), nodes));
       const answers = await Promise.all(t.answer.map(after));
       const good = Math.max(...answers);
-      for (const [i, a] of answers.entries()) if (good - a > 130) problems.push(`${t.id}: ${t.answer[i]} isn't a good answer (${a} against ${good})`);
+      // Not always the very best move, but one after which the player stands no worse than before the trap.
+      for (const [i, a] of answers.entries()) if (good - a > 130 && a < 0) problems.push(`${t.id}: ${t.answer[i]} isn't a good answer (${a} against ${good})`);
       for (const b of t.bait) {
         const line = playLine(play(end, moveFromSan(end, b.move)!), b.then);
         const over = endOf(line.end);
@@ -79,11 +80,9 @@ describe('lessons', () => {
     expect(lessonsFor('fork')[0].id).toBe('fork');
   });
 
-  it('every move to find is legal, written properly, and as good as the lesson says', async () => {
+  it('every move to find is legal, written properly, and as good as the lesson says', { timeout: 60_000 }, async () => {
     const problems: string[] = [];
     const finds = LESSONS.flatMap((l) => l.steps.flatMap((s, i) => (s.kind === 'find' ? [{ id: `${l.id} #${i + 1}`, s }] : [])));
-    // Moves from famous games whose point lies deeper than a quick look sees.
-    const deep = ['activerook #2', 'backrank #3', 'philidor #2', 'lucena #2'];
     await each(finds, async ({ id, s }) => {
       const p = positionOf(s.at);
       const { moves, before } = playLine(p, s.line);
@@ -92,11 +91,10 @@ describe('lessons', () => {
         const m = moveFromSan(p, a);
         if (!m || sanOf(p, m) !== a) problems.push(`${id}: ${a} is ${m ? sanOf(p, m) : 'not a move'}`);
       }
-      if (deep.includes(id)) return;
-      const best = (await engine.search(toFen(p), { nodes: NODES * 2 }))[0].cp;
-      const [mine] = await engine.search(toFen(p), { nodes: NODES, only: [uciOf(moves[0])] });
       // Two ways of being ten points up are equally good.
-      if (Math.min(1000, best) - Math.min(1000, mine.cp) > 110) problems.push(`${id}: ${s.line.split(' ')[0]} ${mine.cp}, best ${best}`);
+      const worse = async (nodes: number) => Math.min(1000, (await engine.search(toFen(p), { nodes }))[0].cp) - Math.min(1000, (await engine.search(toFen(p), { nodes: nodes / 2, only: [uciOf(moves[0])] }))[0].cp);
+      // The point of some famous moves lies deeper than a quick look sees.
+      if ((await worse(NODES * 2)) > 110 && (await worse(2_000_000)) > 110) problems.push(`${id}: ${s.line.split(' ')[0]} isn't good enough`);
     });
     expect(problems).toEqual([]);
   });

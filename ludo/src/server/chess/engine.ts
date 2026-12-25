@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, setPriority } from 'node:os';
 
 /** One line the engine thinks about: how good it is for whoever is to move, and the moves. */
 export interface Line {
@@ -111,6 +111,12 @@ class Worker {
     };
     p.on('error', (err) => gone(err.message));
     p.on('exit', (code) => gone(`the engine stopped (${code})`));
+    // Games and voice chat on this machine come first; thinking can wait a moment.
+    try {
+      if (p.pid) setPriority(p.pid, 10);
+    } catch {
+      /* not allowed here: then it is as important as the rest */
+    }
     return p;
   }
 

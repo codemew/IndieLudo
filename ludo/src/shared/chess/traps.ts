@@ -66,11 +66,11 @@ export const TRAPS: readonly Trap[] = [
   },
   {
     id: 'petrov', name: 'The copycat’s mistake', stage: 1, by: 'w',
-    line: 'e4 e5 Nf3 Nf6 Nxe5',
-    bait: [{ move: 'Nxe4', then: 'Qe2 Nf6 Nc6+', why: 'The queen pins you down on the e-file: when your knight leaves, the one on e5 gives a discovered check and takes your queen.' }],
-    answer: ['d6', 'Nc6'],
-    warn: 'You could copy White’s move and take a pawn as well. But who gets to use the open e-file first?',
-    learn: 'In the Petrov, play …d6 first and take on e4 when the knight has gone back.',
+    line: 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2',
+    bait: [{ move: 'Nf6', then: 'Nc6+ Be7 Nxd8', why: 'Your knight was the only thing between the white queen and your king. Now the knight on e5 steps aside with check, and takes your queen.' }],
+    answer: ['Qe7', 'd5'],
+    warn: 'You copied White, and now your knight is attacked. Before it runs: what stands behind it on the e-file?',
+    learn: 'On an open file with your king at the end of it, no piece just walks away: …Qe7 or …d5. Easier still: play …d6 first, and take on e4 when the white knight has gone back.',
     skills: ['discovered', 'theory'],
   },
   {
@@ -219,11 +219,14 @@ export const TRAPS: readonly Trap[] = [
   },
   {
     id: 'greco', name: 'Greco’s greedy bishop', stage: 3, by: 'w',
-    line: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Nxc3 bxc3',
-    bait: [{ move: 'Bxc3', then: 'Ba3 d6 Rc1', why: 'Your king is stuck in the middle, the bishop on a3 holds it there, and all of White’s pieces come with threats.' }],
+    line: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Nxc3 bxc3 Bxc3 Ba3',
+    bait: [
+      { move: 'Bxa1', then: 'Re1+ Ne7 Bxe7', why: 'A rook, but your king pays for it: rook e1 check, everything piles up on e7, and he never gets out of the middle.' },
+      { move: 'd6', then: 'Rc1 Ba5 Qa4', why: 'It shuts one bishop out, but the c-file is open: the rook chases your bishop, and the queen on a4 attacks everything at once.' },
+    ],
     answer: ['d5'],
-    warn: 'A second pawn, and the rook on a1 behind it. How many of your pieces are out, and where is your king?',
-    learn: 'With the lines open and your king in the middle, give a pawn back: …d5 stops the attack.',
+    warn: 'There is a rook to take. But the bishop on a3 holds your king in the middle: what does White do with the time you spend?',
+    learn: 'With the lines open and your king in the middle, close them: …d5 shuts out the bishop on c4 and lets your pieces out.',
     skills: ['grab', 'castle', 'develop'],
   },
   {

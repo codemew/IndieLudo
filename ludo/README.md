@@ -1,10 +1,11 @@
 # Ludo
 
-Three realtime multiplayer board games for phones, played in the browser on a 2D or a 3D board, as each player likes:
+Four realtime board games for phones, played in the browser on a 2D or a 3D board, as each player likes:
 
 - **🎲 Ludo**, with 4, 5 or 6 players, Team-up, power ups, golden tokens and portals ([rules](#rules))
 - **🐍 Snakes & Ladders**, with surprise boxes, bumps and a choice of dice ([rules](#snakes--ladders))
 - **🏙️ Business**, a property game round the cities of India: buy, build, trade, auction, and bankrupt your friends ([rules](#business))
+- **♟️ Chess**, for two with clocks, or alone in the **chess school**: a computer opponent with a teacher beside you who explains, asks, and remembers what you still have to learn ([more](#chess))
 
 The server is the authority for everything: it rolls every die with Node's `crypto`, checks every move and runs every timer and bot. Phones only send what their player wants to do, such as "roll", "move die *n* with token *t*" or "buy".
 
@@ -95,7 +96,7 @@ Not something a script can install: two voice tests (`tests/sfu.integration.test
 npm run dev     # backend (tsx watch) + Vite with HMR on https://<LAN-IP>:5173
 npm test        # all unit and integration tests (the client screens run in happy-dom)
 npm run test:coverage  # the same, with line coverage; fails below 80% overall or 95% for src/shared and src/server
-npm run test:e2e  # builds, then plays the lobby, all three games, Team-up, wildcard, voice and results screens in headless Chrome (CHROME_PATH to pick one; skipped if none is found)
+npm run test:e2e  # builds, then plays the lobby, all four games, the chess school, Team-up, wildcard, voice and results screens in headless Chrome (CHROME_PATH to pick one; skipped if none is found)
 npm run typecheck
 ```
 
@@ -112,7 +113,7 @@ npm run typecheck
    - **Changing it later:** tap your name tag at the top of the home screen (or ⋯ → Edit my profile). Your seat in the lobby, and in a game in progress, shows the new name to everyone at once.
    - **Avatars:** the same profile screen has 36 animals and pets to pick from (or none, to keep the first letter of your name). Your pick shows on the home screen and above your seat in the lobby, on your player card in the game and on the results podium, on every phone, and changes there the moment you save it. Bots keep the 🤖.
 4. **Lobby:**
-   - **Which game:** the home screen shows the three games; tap one, or **＋ Create lobby**, and pick it in the dialog. In the lobby the host can still change it: only that game's own rules are shown, **📖 How to play** explains it in a few lines, and choosing another game asks everyone to tap ready again. The lobby list says which game each lobby plays. Seats, bots, watching, bot battles, voice chat, reactions and the abandon vote work the same in all three.
+   - **Which game:** the home screen shows the four games; tap one, or **＋ Create lobby**, and pick it in the dialog. In the lobby the host can still change it: only that game's own rules are shown, **📖 How to play** explains it in a few lines, and choosing another game asks everyone to tap ready again. Chess first asks whether you want to **learn against the computer** (no lobby and no password) or **play a friend**. The lobby list says which game each lobby plays. Seats, bots, watching, bot battles, voice chat, reactions and the abandon vote work the same in all of them.
    - Creating a lobby needs the creation password (`lobbyCreatePassword` from `config.json`, or one an admin set in the panel) and a lobby password of the creator's choosing. Friends join with that lobby password.
      - **Asked once per account:** after one correct entry the server remembers the account, and from then on it creates lobbies without the creation password, on any phone (the dialog says *✓ You can create lobbies without the creation password*). A new creation password (set in the admin panel, or changed in `config.json` while the server is down) forgets every remembered account, and an admin can forget one; the dialog then asks for it again.
    - **Home without leaving:** **‹** in the lobby goes to the home screen and keeps your seat. The home screen shows *You're in · your place is kept* with the lobby's name; tap it to go back. **🚪 Leave lobby** (under the seats) leaves for good. Joining or creating another lobby from the home screen leaves the one you are in, and its dialog says so.
@@ -146,7 +147,7 @@ npm run typecheck
 
 ## Rules
 
-These are Ludo's rules; the other two games have their own sections: [Snakes & Ladders](#snakes--ladders) and [Business](#business).
+These are Ludo's rules; the other games have their own sections: [Snakes & Ladders](#snakes--ladders), [Business](#business) and [Chess](#chess).
 
 - **Board:** the host picks **4, 5 or 6 players** in the lobby (new lobbies start at 4). A game can start with fewer players than seats; the empty seats are skipped.
   - **4 players:** the classic square board. Turns go clockwise: red → green → yellow → blue.
@@ -273,10 +274,48 @@ The host chooses the extras:
 
 Tap any square to read its deed, and **🏘️** for everyone's property and the buttons to build, sell and pledge. Bots buy, bid, build, trade and answer your offers.
 
+## Chess
+
+Tap ♟️ Chess on the home screen and choose: learn against the computer, or play a friend.
+
+### With a friend
+
+A lobby for two, White and Black, with the usual voice chat, reactions and spectators.
+
+| Setting | Starts | What it does |
+|---|---|---|
+| Clock | 10+5 | Minutes for each player + seconds added after every move: 3+2, 5+3, 10+5, 15+10 or 30+20 |
+| 🤖 Bot plays at | 1400 | How strong a bot is, if one takes the second seat: 600 to 2600 |
+
+- All the rules: castling, en passant, promotion (you pick the piece), stalemate, threefold repetition, fifty moves, and not enough left to mate.
+- **🤝 Offer a draw** at any time; the other player accepts, refuses, or simply plays on.
+- **The clock runs whether you are connected or not**, and nobody plays for you. An empty clock loses, unless the other side couldn't mate any more. Leaving the game is giving up. After a server restart the time in between is given back.
+- **No help of any kind.** Hints, tips and the teacher exist only against the computer.
+
+### The chess school
+
+You against the computer, with a teacher, Professor Hoot 🦉, beside you. The aim is not to win this game for you but to make you win the next one alone.
+
+- **He starts where you are.** You say how well you play (six levels, from *new to chess* to *I win tournaments*); after that your results decide.
+- **Before a move** he asks a question or points at what they threaten. **After it** he says why it was good or bad. **After a mistake** the game stops: *↩ Try again* or *Leave it*. A beginner is told what went wrong; a stronger player gets a question first and the answer behind a button.
+- **💡 Hints come in steps**: a question, where to look, what the idea is, and only for beginners, last of all, the move. The stronger you are the fewer steps there are. If you needed to see the move, the position comes back as an exercise.
+- **He remembers.** 47 skills (forks, pins, seeing threats, rook endings, pawn play, planning…) are followed one by one. A skill handled well several times in a row counts as learned: he stops talking about it and its tips go one level deeper (three levels). A later mistake puts it back on the list.
+- **Your mistakes come back**: positions you went wrong in become exercises after 1, 3, 8 and 21 days, until you know them.
+- **Eleven opponents, eleven ways to play**, met one by one at your strength: a beginner, a trickster, an attacker, a wall, a counter-puncher, a trader, a squeezer, a hypermodern player, a grinder, an all-rounder and the Professor himself. Each opens differently, likes different moves, and needs something else from you. Strength 400 to 2800.
+- **27 traps** the computer sets for you, some in ordinary games: first with a warning, the next time without. Avoid one twice in a row and it counts as learned.
+- **26 openings**, move by move with the reason for each move, what both sides want and what to watch out for; he suggests the ones that fit how you play.
+- **58 lessons** in five stages, from *what the pieces are worth* to prophylaxis and rook endings, with positions to find, questions, exercises and endings to play out against the computer; **over 4,000 exercises** near your level; and **13 classic games** in which you look for the great moves yourself.
+- **After the game**: your accuracy, the moments that decided it, a graph of your chances, every move explained, and what to do next.
+- **How much he talks** is yours to choose, also in the middle of a game: at my side, when it matters, or only after the game.
+
+**What the numbers mean.** Your rating and the opponents' strengths are estimates, set by how much their moves cost on average, not official Elo. Games with hints count less. The teacher's words come from the engine's lines and from rules written for this app, not from an online AI service: nothing you play leaves your server, and no key or account is needed. The lessons run from the first steps to the ideas strong players use; how far they take you depends on how much you play and practise.
+
+**On the server.** The engine is [Stockfish](https://stockfishchess.org) 10 (the npm package [`stockfish`](https://www.npmjs.com/package/stockfish), installed with the other packages). It runs in up to two processes of its own, at low priority, each taking about 80 MB of memory, and stops after five minutes without work. Stockfish is free software under the GPL; the app talks to it as a separate program. If you pass the app on to others, the GPL applies to the copy of Stockfish that goes with it. The puzzles and the opening names (`content/chess`) are a selection from [Lichess's open database](https://database.lichess.org), which is in the public domain (CC0); `scripts/chess-content.mts` makes it.
+
 ## The table: 2D or 3D, themes and reactions
 
 - **2D or 3D:** every game plays on both, and it is only a way of looking at it: during a game each player (and anyone watching) has a **2D** / **3D** button in the top bar, for their own phone. The board changes at once, nobody else notices, and people at the same table can play one game in 2D and 3D. The phone keeps the choice; one that hasn't chosen shows 3D.
-- **The 2D board** is seen from straight above, with round tokens: Ludo's is the board it has always had. Snakes & Ladders and Business have theirs too.
+- **The 2D board** is seen from straight above, with round tokens: Ludo's is the board it has always had. Snakes & Ladders, Business and chess have theirs too.
 - **The 3D board** leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. It is all CSS 3D: no graphics library, nothing more to download.
 - **Themes:** Classic, Wooden, Midnight, Candy and Marble, in 2D and 3D. The theme belongs to the game, so everyone sees the same one. The server picks it: a new lobby starts with any of the five, and every next game in it gets the next one, so all five come round before one is seen again. While a game is on, only an **admin** (logged in with the admin password, playing or watching) can change it, for everyone at once: ☰ → **🎨 Board theme for everyone**. The game after that goes on from there.
 - **Reactions and throws:** the 😀 button at the top opens eight reactions, which pop out of your player card on every phone, and six things to throw at another player: 🍅 🥚 🩴 💐 ❤️ 🎈. They fly across the table and land on that player's card. People watching can join in too (their name shows). The server passes on four in a row, then one every two seconds.
@@ -324,9 +363,9 @@ The results screen shows awards, each player's award icons on the podium, and un
 - **Ties:** a tied award goes to everyone tied.
 - **No score:** a stat nobody scored has no award.
 
-The lobby shows each player's lifetime wins (🏆) beside their name; a win in any of the three games counts.
+The lobby shows each player's lifetime wins (🏆) beside their name; a win in any of the four games counts (a draw in chess is nobody's win, and training games don't count).
 
-**The other games** have the same screen with their own numbers. Snakes & Ladders: square reached, ladders, snakes, squares fallen, boxes and bumps. Business: what everyone was worth, rent, paid, bought, built and deals. Both have awards for the best in each, and Dice luck.
+**The other games** have the same screen with their own numbers. Snakes & Ladders: square reached, ladders, snakes, squares fallen, boxes and bumps. Business: what everyone was worth, rent, paid, bought, built and deals. Both have awards for the best in each, and Dice luck. Chess: moves, captures, checks and time used.
 - **Reactions:** tokens briefly turn into a face that plays its own little animation, then go back to normal. One of four is picked at random for each moment, never the same one twice in a row:
 
   | Moment | Reactions |
@@ -512,7 +551,7 @@ The home screen has two tabs, **🏠 Lobbies** and **👥 Users** (with the numb
 
 ## Server authority and anti‑cheat
 
-- **What phones send:** only the intents `game:roll {gameId, version, actionId}` and `game:move {…, dieIndex, tokenId}` (plus `lap` or, with Power ups, `raid` or `back` where the move offers that choice); in the other games `table:act {gameId, version, actionId, act, …}`, with what the act needs (which die, which square, a bid, an offer). The server checks them against a strict schema and rejects any unknown field, such as `value`, `to` or `userId`.
+- **What phones send:** only the intents `game:roll {gameId, version, actionId}` and `game:move {…, dieIndex, tokenId}` (plus `lap` or, with Power ups, `raid` or `back` where the move offers that choice); in the other games `table:act {gameId, version, actionId, act, …}`, with what the act needs (which die, which square, a bid, an offer, a chess move such as `e2e4`). The server checks them against a strict schema and rejects any unknown field, such as `value`, `to` or `userId`.
 - **Checks:** for each intent, the server checks:
   1. that it is this player's seat, taken from the session and never from the payload
   2. that the game is in the right phase
@@ -521,6 +560,7 @@ The home screen has two tabs, **🏠 Lobbies** and **👥 Users** (with the numb
 
   Only then does it roll the die.
 - **Dice:** `crypto.randomInt(1, 7)` is uniform and comes from the operating system's cryptographic random generator. The server never sends random state or upcoming rolls (with Power ups, the seed for the power-up shuffles stays on the server too). In Business the order of the cards still to come is left out of what phones get, and a surprise box in Snakes & Ladders is only filled when it is opened.
+- **Chess:** the server knows the rules, keeps the clocks and checks every move. The engine runs only on the server: no phone gets it, and a game between people never touches it (only a bot in a lobby asks it for a move). While you are playing a person at chess, the chess school refuses to start a game, take a move or give a hint. In a training game the phone is not told how good a position is until the game is over. None of this can stop someone from using another chess program on another device.
 - **Cloaked tokens (Power ups):** each phone gets the game as its player may see it: an opponent's cloaked token is left out, with its moves and any legal move that would capture it, for players and spectators alike.
 - **Rate limits:**
   - Socket events use a token bucket, about 10 per second with bursts allowed, and a flooding socket is disconnected.
@@ -567,17 +607,25 @@ Environment variables override the file. The available ones are `LUDO_CONFIG`, `
 ```
 src/shared/   the rules of each game as pure functions: Ludo (rules.ts, board.ts, portals.ts, powers.ts),
               Snakes & Ladders (snakes.ts), Business (business.ts; its board and cards in businessBoard.ts);
+              chess (chess/): the rules (rules.ts), recognising tactics (tactics.ts), a game for two
+              (duel.ts), and everything the school teaches: skills, tips, lessons, openings, traps,
+              styles and classic games;
               what the games share (games.ts, tables.ts, themes.ts); slim roll updates, awards, voice route
               ranking (ice.ts), socket protocol and schemas (used by server and client)
 src/server/   express + socket.io, config, sqlite, access gate, sessions, lobbies, TLS; seats, timers and
-              takeovers of any game (seatedGames.ts), Ludo (gameManager.ts, bot.ts), the other two
-              (tableGames.ts, tableBots.ts)
+              takeovers of any game (seatedGames.ts), Ludo (gameManager.ts, bot.ts), the others
+              (tableGames.ts, tableBots.ts); chess/: the engine's processes (engine.ts), the computer's
+              play (cpu.ts), the teacher's words (coach.ts), what is known about a player (learner.ts)
+              and the training games (school.ts)
 src/client/   vanilla TS screens, WebAudio sounds, WebRTC voice chat (voice.ts); the 3D stage every board
               stands on (board/stage.ts), 2D or 3D (look.ts), the screen the table games share
-              (tableShell.ts), reactions (emoteUi.ts), SVG boards, WAAPI animations, CSS 3D dice and boxes
-tests/        Vitest: the rules of all three games (and a rules matrix), wildcard entry, Team-up, dice, users and sessions,
+              (tableShell.ts), reactions (emoteUi.ts), SVG boards, WAAPI animations, CSS 3D dice and boxes;
+              chess/ and the school's screens, loaded when they are first opened
+content/      chess puzzles and opening names (from Lichess, see Chess)
+tests/        Vitest: the rules of all four games (and a rules matrix), wildcard entry, Team-up, dice, users and sessions,
               lobbies, game manager (fake timers), bot, access gate (HTTP), socket integration,
               anti‑cheat, TLS, voice chat and its routes, board geometry; tests/client/dom: every
-              client screen in happy-dom with the network faked
+              client screen in happy-dom with the network faked; everything the chess school teaches is
+              checked against the rules and the engine (chess.content.test.ts)
 e2e/          headless Chrome phones against a real server (npm run test:e2e)
 ```

@@ -1,4 +1,5 @@
 import { BASE, absoluteSquare, boardFor, isSafeSquare, isSecondLap, onTrack, raidOf } from '../shared/board.js';
+import { twinOf } from '../shared/portals.js';
 import { powerOf, viewFor } from '../shared/powers.js';
 import { currentColor, isTeammate, legalMoves } from '../shared/rules.js';
 import type { Color, GameState, LegalMove, Power } from '../shared/types.js';
@@ -10,12 +11,14 @@ const POWER_WANT: Record<Power, number> = { double: 30, shield: 25, cloak: 25, v
 function threatened(state: GameState, me: Color, abs: number): boolean {
   const b = boardFor(state);
   if (isSafeSquare(abs, b)) return false;
+  // On a portal, only a token that walks into its twin comes out here.
+  const target = twinOf(state, abs) ?? abs;
   for (const seat of state.seats) {
     if (seat.color === me || isTeammate(state, me, seat.color)) continue;
     for (const p of state.tokens[seat.color]) {
       const theirs = absoluteSquare(seat.color, p, b);
       if (theirs === null) continue;
-      const gap = (abs - theirs + b.trackLength) % b.trackLength;
+      const gap = (target - theirs + b.trackLength) % b.trackLength;
       if (gap >= 1 && gap <= 6) return true;
     }
   }

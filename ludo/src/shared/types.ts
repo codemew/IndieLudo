@@ -1,4 +1,7 @@
 import type { BoardSize } from './board.js';
+import type { BusinessRules } from './business.js';
+import type { GameKind, TableKind } from './games.js';
+import type { SnakesRules } from './snakes.js';
 
 export type Color = 'red' | 'green' | 'yellow' | 'blue' | 'purple' | 'orange';
 
@@ -16,6 +19,8 @@ export const FIRST_BLOOD_MS = 1800;
 export const POWER_PICKUP_MS = 900;
 export const SHIELD_BREAK_MS = 700;
 export const ORB_SPAWN_MS = 500;
+/** Portals: a token swirling into one and out of its twin. */
+export const PORTAL_MS = 900;
 /** Power ups: an astronaut floats backwards this long per square (and a moment to push off). */
 export const FLOAT_STEP_MS = 340;
 export const FLOAT_PUSH_MS = 300;
@@ -142,6 +147,8 @@ export interface GameState {
   powers?: Partial<Record<Color, (Power | null)[]>>;
   /** Golden token (an optional rule): each player's golden token id. It leaves base on any roll, and a capture sends it to its start square instead of base. */
   golden?: Partial<Record<Color, number>>;
+  /** Portals (an optional rule): pairs of joined track squares, as absolute indexes. See portals.ts. */
+  portals?: [number, number][];
   /** Seconds to pick a token after rolling, set by the host (absent: the server's own setting). */
   moveSeconds?: number;
 }
@@ -197,6 +204,8 @@ export interface LegalMove {
   back?: true;
   /** Squares it moves when that isn't the die (a doubled move). */
   steps?: number;
+  /** Portals: the progress where it walks into one; `to` is where it comes out. */
+  portal?: number;
   /** Shielded tokens it lands on: their shield breaks, they stay. */
   breaks?: { color: Color; tokenId: number }[];
   /** The power of the orb it picks up. */
@@ -223,6 +232,8 @@ export type GameEvent =
       via?: Color;
       cloaked?: true;
       back?: true;
+      /** Portals: it walked to here and came out at `to`. */
+      portal?: number;
     }
   /** `friendly`: the victim is the capturer's teammate (Team-up): the capturer's moustache shrinks a level instead of growing. `to`: where the victim went when not base (a golden token: its start square). */
   | { type: 'capture'; color: Color; victim: Color; tokenId: number; from: number; firstBlood?: true; friendly?: true; to?: number }
@@ -336,6 +347,12 @@ export interface PublicLobby {
   powerUps?: boolean;
   /** Golden token in the next game. */
   golden?: boolean;
+  /** Portals in the next game. */
+  portals?: boolean;
+  /** The game the lobby plays next (absent: Ludo), and the rules of the others. */
+  game?: GameKind;
+  snakes?: SnakesRules;
+  business?: BusinessRules;
   /** Seconds to pick a token after rolling in the next game (MOVE_SECONDS_MIN to MOVE_SECONDS_MAX; the server always sends it). */
   moveSeconds?: number;
 }
@@ -357,6 +374,9 @@ export interface LobbySummary {
   size: BoardSize;
   powerUps?: boolean;
   golden?: boolean;
+  portals?: boolean;
+  /** Absent: Ludo. */
+  game?: TableKind;
 }
 
 /** What the admin panel shows per lobby. */
@@ -425,6 +445,8 @@ export interface MatchPlayer {
 /** A finished match, for the match history list. */
 export interface MatchSummary {
   id: string;
+  /** Absent: Ludo. */
+  game?: TableKind;
   startedAt: number;
   endedAt: number;
   board: BoardSize;
@@ -432,6 +454,7 @@ export interface MatchSummary {
   share?: true;
   powerUps?: true;
   golden?: true;
+  portals?: true;
   botBattle?: true;
   /** In finishing order. */
   players: MatchPlayer[];

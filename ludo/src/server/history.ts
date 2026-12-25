@@ -1,6 +1,7 @@
 import { gameAwards } from '../shared/awards.js';
 import { winnersOf } from '../shared/rules.js';
 import type { GameState, MatchSummary } from '../shared/types.js';
+import { tableAwards, tableView, type TableState } from '../shared/tables.js';
 import type { DB } from './db.js';
 
 /** How many matches one page of the history holds, at most. */
@@ -32,7 +33,7 @@ export class MatchHistory {
       state_json: string;
       updated_at: number;
     }[];
-    return { matches: rows.slice(0, limit).map((r) => summarize(JSON.parse(r.state_json) as GameState, r.updated_at)), more: rows.length > limit };
+    return { matches: rows.slice(0, limit).map((r) => summarize(JSON.parse(r.state_json) as GameState | TableState, r.updated_at)), more: rows.length > limit };
   }
 
   /** Admin: one finished match gone from the history (a game still being played is never touched). */
@@ -46,30 +47,38 @@ export class MatchHistory {
   }
 
   /** A whole finished match, for its page (podium, awards, stats, dice luck); undefined if there is none. */
-  get(id: string): (GameState & { endedAt: number }) | undefined {
+  get(id: string): ((GameState | TableState) & { endedAt: number }) | undefined {
     const row = this.db.prepare('SELECT state_json, updated_at FROM games WHERE id = ? AND finished = 1').get(id) as
       { state_json: string; updated_at: number } | undefined;
     if (!row) return undefined;
-    const state = JSON.parse(row.state_json) as GameState;
+    const state = JSON.parse(row.state_json) as GameState | TableState;
     if (state.ranks.length !== state.seats.length) return undefined;
+    if ('kind' in state) return { ...tableView(state), endedAt: row.updated_at };
     // The power-up shuffle seed is the server's own, even after the game.
     delete state.orbSeed;
     return { ...state, endedAt: row.updated_at };
   }
 }
 
-export function summarize(state: GameState, endedAt: number): MatchSummary {
-  const winners = winnersOf(state);
-  const awards = gameAwards(state);
+export function summarize(state: GameState | TableState, endedAt: number): MatchSummary {
+  const table = 'kind' in state;
+  const winners = table ? [state.ranks[0]] : winnersOf(state);
+  const awards = table ? tableAwards(state) : gameAwards(state);
+  const teams = !table && state.teams;
   return {
     id: state.id,
     startedAt: state.createdAt,
     endedAt,
-    board: state.board ?? 4,
-    ...(state.teams && { teams: true as const }),
-    ...(state.share && { share: true as const }),
-    ...(state.powerUps && { powerUps: true as const }),
-    ...(state.golden && { golden: true as const }),
+    ...(table
+      ? { game: state.kind, board: 4 as const }
+      : {
+          board: state.board ?? 4,
+          ...(state.teams && { teams: true as const }),
+          ...(state.share && { share: true as const }),
+          ...(state.powerUps && { powerUps: true as const }),
+          ...(state.golden && { golden: true as const }),
+          ...(state.portals && { portals: true as const }),
+        }),
     ...(state.botBattle && { botBattle: true as const }),
     players: state.ranks.map((color, i) => {
       const seat = state.seats.find((s) => s.color === color)!;
@@ -80,7 +89,7 @@ export function summarize(state: GameState, endedAt: number): MatchSummary {
         ...(seat.avatar && { avatar: seat.avatar }),
         bot: seat.controller === 'bot' && !left,
         userId: seat.userId ?? seat.leftBy ?? null,
-        place: state.teams ? (winners.includes(color) ? 1 : 2) : i + 1,
+        place: teams ? (winners.includes(color) ? 1 : 2) : i + 1,
         won: winners.includes(color),
         ...(state.surrendered?.includes(color) && { surrendered: true as const }),
         ...(left && { left: true as const }),

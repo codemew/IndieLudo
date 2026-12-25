@@ -1,6 +1,7 @@
 import type { Config } from './config.js';
 import type { DB } from './db.js';
 import type { GameManager } from './gameManager.js';
+import type { TableGames } from './tableGames.js';
 import type { Gate } from './gate.js';
 import type { CreateAccess } from './hosts.js';
 import type { MatchHistory } from './history.js';
@@ -29,6 +30,8 @@ export interface Ctx {
   gate: Gate;
   lobbies: LobbyManager;
   games: GameManager;
+  /** Snakes & Ladders and Business. */
+  tables: TableGames;
   voice: VoiceManager;
   /** The built-in voice server (UDP). */
   sfu: VoiceServer;

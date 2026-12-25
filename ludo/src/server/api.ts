@@ -178,6 +178,7 @@ export function apiRouter(ctx: Ctx, opts: ApiOptions = {}): express.Router {
     const profile = { username: updated.username, avatar: updated.avatar };
     ctx.lobbies.updateUser(user.id, profile);
     ctx.games.updateUser(user.id, profile);
+    ctx.tables.updateUser(user.id, profile);
     ctx.refreshPresence();
     res.json({ user: { ...publicUser(updated), canCreate: ctx.hosts.isTrusted(user.id) } });
   });

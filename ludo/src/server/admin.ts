@@ -27,6 +27,7 @@ export function adminRouter(ctx: Ctx): express.Router {
     const user = ctx.users.rename(id, req.body?.username);
     ctx.lobbies.updateUser(id, user);
     ctx.games.updateUser(id, user);
+    ctx.tables.updateUser(id, user);
     ctx.refreshPresence();
     res.json(user);
   });

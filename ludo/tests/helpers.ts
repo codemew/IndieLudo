@@ -27,3 +27,24 @@ export function scriptedDice(values: number[]): () => number {
     return v;
   };
 }
+
+/** An Rng (shared/games.ts) that plays back dice and picks; without a pick left it takes the lowest. */
+export function scriptedRng(dice: number[], ints: number[] = []): { die: () => number; int: (min: number, max: number) => number; dice: number[]; ints: number[] } {
+  return {
+    dice,
+    ints,
+    die: () => {
+      const v = dice.shift();
+      if (v === undefined) throw new Error('scripted dice exhausted');
+      return v;
+    },
+    int: (min, max) => Math.min(max - 1, Math.max(min, ints.shift() ?? min)),
+  };
+}
+
+/** Repeatable pseudo-random numbers, for simulations. */
+export function seededRng(seed: number): { die: () => number; int: (min: number, max: number) => number } {
+  let s = seed;
+  const next = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  return { die: () => 1 + Math.floor(next() * 5.9999), int: (min, max) => min + Math.floor(next() * (max - min) * 0.99999) };
+}

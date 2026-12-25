@@ -51,7 +51,7 @@ export function schoolScreen(root: HTMLElement, params?: Record<string, unknown>
     if (gone) return;
     if (!r.ok || !r.data) {
       showError(r.ok ? 'INTERNAL' : r.error);
-      if (!state.school) go('home');
+      if (!state.school || (!r.ok && r.error === 'FORBIDDEN')) go('home');
       return;
     }
     update({ school: r.data });

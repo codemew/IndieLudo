@@ -34,7 +34,7 @@ const HOW: Record<GameKind, readonly string[]> = {
     'Each of you has a clock, and gets a few seconds back after every move. Out of time is lost.',
     '🤝 You can offer a draw at any time. Three times the same position, or fifty moves without a capture or a pawn move, are a draw as well.',
     'Whoever leaves has given up. If your connection drops, your clock runs on, and nobody plays for you.',
-    'No hints and no computer here. For those there is the ♟️ chess school on the home screen.',
+    'No hints for anyone: it is just the two of you.',
   ],
 };
 

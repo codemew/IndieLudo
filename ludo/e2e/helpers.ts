@@ -87,9 +87,13 @@ export async function setup(o: SetupOptions = {}) {
   return { server, dice, errors, phone, lobby, close };
 }
 
+/** Clicks the first match, once there is one. A screen or dialog on its way out stays in the page for a moment: not that one. */
 export async function tap(p: Page, sel: string): Promise<void> {
-  await p.waitForSelector(sel, { timeout: 10_000 });
-  await p.$eval(sel, (e) => (e as HTMLElement).click());
+  const live = await p.waitForFunction((s: string) => [...document.querySelectorAll<HTMLElement>(s)].find((e) => !e.closest('.screen-out, .modal-backdrop.out')), { timeout: 10_000, polling: 'mutation' }, sel).catch(() => {
+    throw new Error(`nothing to tap: ${sel}`);
+  });
+  await p.evaluate((e) => (e as HTMLElement).click(), live);
+  await live.dispose();
 }
 export const shot = (p: Page, name: string) => (SHOTS ? p.screenshot({ path: join(SHOTS, `${name}.png`) }) : Promise.resolve());
 /** Each occupied seat in the lobby as "colour:name". */

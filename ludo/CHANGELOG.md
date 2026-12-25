@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.1.0
+
+### Changed
+- **The chess school is for admins only.** Everyone else who taps ♟️ Chess goes straight to a lobby for playing a friend, and nothing in the app mentions the school. The server checks it too: every `chess:*` event from a session that isn't logged in as admin gets `FORBIDDEN`. An admin has it as before, after ⋯ → 🛡️ Admin login. Nothing learned so far is deleted.
+
 ## 6.0.0
 
 ### Added

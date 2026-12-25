@@ -154,8 +154,11 @@ export function nextTrap(l: Learner, by?: Side, random: () => number = Math.rand
   const open = TRAPS.filter((t) => t.stage <= stage + 1 && (!by || t.by === by) && !trapLearned(l, t.id));
   const fell = open.filter((t) => (l.traps[t.id]?.fell ?? 0) > 0);
   if (fell.length) return fell[Math.floor(random() * fell.length)];
-  const lowest = Math.min(...open.map((t) => t.stage));
-  const now = open.filter((t) => t.stage === lowest);
+  // Nobody who plays regularly wants to begin with the scholar's mate; it can still be picked from the list.
+  const fit = open.filter((t) => t.stage >= stage - 1);
+  const from = fit.length ? fit : open;
+  const lowest = Math.min(...from.map((t) => t.stage));
+  const now = from.filter((t) => t.stage === lowest);
   return now[Math.floor(random() * now.length)];
 }
 
@@ -230,7 +233,7 @@ export function planFor(l: Learner, cardsDue: number): Step[] {
   const trap = nextTrap(l, undefined, () => 0);
   if (trap) out.push({ kind: 'trap', id: trap.id, why: l.traps[trap.id]?.fell ? 'You fell into this one. Not again!' : 'Can you smell it?' });
   const weak = weakest(l, (id) => ['safety', 'tactics', 'mates'].includes(skillOf(id).group));
-  if (weak) out.push({ kind: 'drill', skill: weak, why: `Missed ${l.skills[weak]!.missed} times so far.` });
+  if (weak) out.push({ kind: 'drill', skill: weak, why: l.skills[weak]!.missed === 1 ? 'Missed once so far.' : `Missed ${l.skills[weak]!.missed} times so far.` });
   if (stageOf(ratingOf(l)) >= 2 || l.games >= 3) {
     const o = nextOpening(l);
     if (o) out.push({ kind: 'opening', ...o });

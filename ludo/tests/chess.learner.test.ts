@@ -132,6 +132,7 @@ describe('what comes next', () => {
     metTrap(l, other.id, false);
     expect(trapLearned(l, other.id)).toBe(true);
     expect(nextTrap(l, undefined, () => 0)?.id).toBe(first.id);
+    expect(nextTrap(learner({ rating: 1700 }), undefined, () => 0)!.stage).toBeGreaterThan(1);
     for (const t of TRAPS) l.traps[t.id] = { fell: 0, avoided: 2, streak: 2 };
     expect(nextTrap(l)).toBeUndefined();
   });

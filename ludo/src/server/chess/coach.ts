@@ -423,7 +423,9 @@ export function habitOf(j: Pick<Judged, 'before' | 'played' | 'lines'>): Reason 
     if (played.capture && roleOf(played.capture) === 'p' && home >= 2) return say('grab', 'A pawn, but it costs you time, and most of your pieces are still at home.', 'You win a pawn. What do they do with the moves you spend?');
     if ((role === 'n' || role === 'b') && rankOf(played.from) !== homeRank(me) && !played.capture && home >= 2) return say('repeat', `This ${ROLE_NAME[role]} was out already. Others are still waiting at home.`, 'Which of your pieces hasn’t moved yet?', [played.to]);
     if (role === 'k' && !played.castle && before.castle) return say('castle', 'Now your king can’t castle any more.', 'What does this do to castling?');
-    if (role === 'p' && ![2, 3, 4, 5].includes(fileOf(played.to)) && home >= 2) return say('develop', 'A pawn on the edge doesn’t help your pieces out.', 'Does this move bring a piece into the game?');
+    if (role === 'p' && [0, 7].includes(fileOf(played.to)) && home >= 2) return say('develop', 'A pawn on the edge doesn’t help your pieces out.', 'Does this move bring a piece into the game?');
+    // One step with the g- or b-pawn makes a place for the bishop: that is a plan. Two steps only leave holes.
+    if (role === 'p' && [1, 6].includes(fileOf(played.to)) && rankFor(played.to, me) > 3 && home >= 2) return say('develop', 'That pawn doesn’t help your pieces out, and it leaves weak squares behind.', 'Does this move bring a piece into the game?');
   }
   const k = kingOf(before.board, me);
   if (role === 'p' && !isEndgame(before) && rankFor(k, me) === 1 && Math.abs(fileOf(played.from) - fileOf(k)) <= 1 && fileOf(k) !== 4 && !played.capture) return say('kingsafety', 'That pawn was part of the wall in front of your king, and it can’t go back.', 'What does this pawn leave behind, next to your king?');
@@ -617,7 +619,8 @@ export function lessonsOf(j: Judged, verdict: Verdict, reason: Reason | null): {
   const line = j.lines.find((l) => l.moves[0] && l.moves[0].from === j.played.from && l.moves[0].to === j.played.to)?.moves ?? [j.played];
   const idea = ideaOf(j.before, line, j.threat, j.last);
   if ((idea.tactic && (idea.tactic.ply === 0 || idea.tactic.id === 'mate')) || (!idea.tactic && idea.gain >= 1 && j.played.capture) || ['threats', 'castle', 'files', 'outpost', 'passed', 'kingend', 'convert'].includes(idea.skill)) out.push({ skill: idea.skill, ok: true });
-  else if (isOpening(j.before) && (idea.skill === 'develop' || idea.skill === 'center')) out.push({ skill: idea.skill, ok: true });
+  // Everybody's first two moves do that; they prove nothing.
+  else if (isOpening(j.before) && j.before.full > 2 && (idea.skill === 'develop' || idea.skill === 'center')) out.push({ skill: idea.skill, ok: true });
   // Nothing of theirs was hanging in the air, and nothing of ours is now: a piece was kept safe while others were in reach.
   if (j.threat.length && wins({ ...j.before, turn: other(j.before.turn), ep: -1 }, j.threat) >= 1 && !out.some((x) => x.skill === 'threats')) out.push({ skill: 'threats', ok: true });
   return out;
@@ -639,7 +642,9 @@ export function explainTheirs(p: Pos, m: Move): string {
   if (hits.length) return `It attacks your ${both(hits.slice(0, 2).map((s) => `${ROLE_NAME[roleOf(after.board[s]!)]} on ${nameOf(s)}`))}.`;
   const slip = slipOf(p, m);
   if (slip) return slip;
+  if (m.capture) return `It takes your ${ROLE_NAME[roleOf(m.capture)]} on ${nameOf(m.to)}.`;
   const idea = ideaOf(p, [m]);
+  if (idea.tactic) return tell(idea.tactic, 'they');
   return idea.text === NOTHING_SPECIAL ? '' : `It ${idea.text}.`;
 }
 

@@ -64,9 +64,9 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
   });
   afterAll(() => t?.close());
 
-  it('the home screen offers the three games, and a new lobby starts with the one tapped', async () => {
+  it('the home screen offers the games, and a new lobby starts with the one tapped', async () => {
     const carol = await t.phone('carol');
-    expect(await carol.$$eval('#games .game-card b', (bs) => bs.map((b) => b.textContent))).toEqual(['Ludo', 'Snakes & Ladders', 'Business']);
+    expect(await carol.$$eval('#games .game-card b', (bs) => bs.map((b) => b.textContent))).toEqual(['Ludo', 'Snakes & Ladders', 'Business', 'Chess']);
     await tap(carol, '#games [data-game=business]');
     await carol.waitForSelector('.modal [name=name]');
     expect(await carol.$eval('.modal .game-card.on', (b) => (b as HTMLElement).dataset.game)).toBe('business');

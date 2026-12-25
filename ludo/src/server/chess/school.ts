@@ -83,6 +83,8 @@ interface Game {
   report?: Report;
   learned: SkillId[];
   missed: SkillId[];
+  /** Positions from this game that became exercises. */
+  cards?: number;
   /** Skills missed in the position on the board: counted once, however often it is tried. */
   counted: boolean;
   turnAt: number;
@@ -483,7 +485,7 @@ export class ChessSchool {
     }
     if (wrong && lost >= 11) {
       ply.best = look.lines.filter((x) => chance(best.cp) - chance(x.cp) < 4).map((x) => uciOf(x.moves[0]));
-      if (!g.counted && g.moves.filter((x) => x.best).length <= CARDS_PER_GAME && !g.purpose) this.records.addCard(g.userId, { fen: toFen(before), best: ply.best, played: ply.uci, skill: reason!.skill }, this.now());
+      if (!g.counted && !g.purpose && (g.cards = (g.cards ?? 0) + 1) <= CARDS_PER_GAME) this.records.addCard(g.userId, { fen: toFen(before), best: ply.best, played: ply.uci, skill: reason!.skill }, this.now());
     }
     if (trap && !g.trapsMet.includes(trap.id) && (fell || lost < 8)) {
       metTrap(l, trap.id, Boolean(fell));
@@ -920,7 +922,9 @@ export class ChessSchool {
       const turned = passed(pos);
       const [lines, theirs] = await Promise.all([this.search(pos, { nodes, ms: LOOK_MS, lines: 4 }), turned && legalMoves(turned).length ? this.search(turned, { nodes: nodes / 3, ms: 900 }) : []]);
       if (lines[0]) lines[0] = await this.longer(pos, lines[0]);
-      const threat = theirs[0] && turned && (theirs[0].mate !== undefined ? theirs[0].mate > 0 : wins(turned, theirs[0].moves) >= 1) ? await this.longer(turned, theirs[0]) : null;
+      // A threat is something that comes at once and costs something: not just a line that wins a pawn in the end.
+      const real = (x: { cp: number; mate?: number; moves: Move[] }) => (x.mate !== undefined ? x.mate > 0 : wins(turned!, x.moves.slice(0, 3)) >= 1 && x.cp + (lines[0]?.cp ?? 0) >= 100);
+      const threat = theirs[0] && real(theirs[0]) ? await this.longer(turned!, theirs[0]) : null;
       return { pos, lines, threat: threat?.moves ?? [], danger: dangerOf(pos, threat) };
     })();
     // A failed look is tried again the next time someone asks.

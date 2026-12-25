@@ -175,9 +175,15 @@ describe('why a move was wrong', () => {
     ['e4 e5 Nf3 Nc6 Bc4 Nf6', 'Bb3', 'repeat'],
     ['e4 e5 Nf3 Nc6', 'Ke2', 'castle'],
     ['e4 e5', 'a3', 'develop'],
+    ['e4 e5', 'g4', 'develop'],
   ])('habits: %s %s', (line, san, skill) => {
     const p = after(line);
     expect(habitOf({ before: p, played: moveFromSan(p, san)!, lines: [] })?.skill).toBe(skill);
+  });
+
+  it('a place for the bishop is no pawn move for nothing', () => {
+    const p = after('e4 c5 Nf3');
+    expect(habitOf({ before: p, played: moveFromSan(p, 'g6')!, lines: [] })).toBeNull();
   });
 
   it('walls, double pawns, bishops given away', () => {
@@ -230,6 +236,7 @@ describe('what they want', () => {
     expect(at('e4 e5 Nf3 d6', 'Ng1')).toContain('goes back home');
     expect(at('e4 e5 Nf3 d6', 'Nh4').length).toBeGreaterThan(5);
     expect(at('e4 e5', 'Nf3')).toContain('pawn on e5');
+    expect(at('e4 e5 d4', 'exd4')).toBe('It takes your pawn on d4.');
   });
 });
 
@@ -272,7 +279,8 @@ describe('praise, and what a move shows about the player', () => {
 
   it('good moves count for a skill, mistakes against it', () => {
     expect(lessonsOf(judged('r3k3/5ppp/8/3N4/8/8/5PPP/4K3 w - - 0 1', 'Nc7+', { best: 'Nc7+ Kd7 Nxa8', lost: 0 }), 'best', null)).toEqual([{ skill: 'fork', ok: true }]);
-    expect(lessonsOf(judged(START_FEN, 'Nf3', { best: 'Nf3', lost: 0 }), 'book', null)).toEqual([{ skill: 'develop', ok: true }]);
+    expect(lessonsOf(judged(START_FEN, 'Nf3', { best: 'Nf3', lost: 0 }), 'book', null)).toEqual([]);
+    expect(lessonsOf(judged(toFen(after('e4 e5 Nf3 Nc6')), 'Bc4', { best: 'Bc4', lost: 0 }), 'book', null)).toEqual([{ skill: 'develop', ok: true }]);
     const j = judged('4k3/5ppp/8/3n4/8/8/P3KPPP/3Q4 w - - 0 1', 'h3', { best: 'Qxd5', reply: 'Nc3+ Ke1 Nxd1', lost: 40 });
     const r = reasonFor(j);
     const l = lessonsOf(j, 'blunder', r);

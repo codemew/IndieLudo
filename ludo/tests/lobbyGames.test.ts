@@ -23,7 +23,7 @@ describe('which game a lobby plays', () => {
     lm.join(bob, l.id, 'pw');
     lm.setReady(2, true);
     expect(() => lm.setGame(2, 'snakes')).toThrow('NOT_HOST');
-    expect(() => lm.setGame(1, 'chess')).toThrow('BAD_PAYLOAD');
+    expect(() => lm.setGame(1, 'poker')).toThrow('BAD_PAYLOAD');
     lm.setGame(1, 'ludo');
     expect(l.members[1].ready).toBe(true);
     lm.setGame(1, 'business');
@@ -37,7 +37,7 @@ describe('which game a lobby plays', () => {
 
   it('can be chosen when the lobby is made', () => {
     expect(create('snakes').game).toBe('snakes');
-    expect(() => create('chess')).toThrow('BAD_PAYLOAD');
+    expect(() => create('poker')).toThrow('BAD_PAYLOAD');
   });
 
   it('Team-up only counts in Ludo, and is remembered while another game is on', () => {

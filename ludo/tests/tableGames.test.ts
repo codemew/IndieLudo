@@ -100,7 +100,11 @@ describe('playing', () => {
     expect(actionOf({ ...base, act: 'bid' })).toBeNull();
     expect(actionOf({ ...base, act: 'build', square: 3 })).toEqual({ act: 'build', square: 3 });
     expect(actionOf({ ...base, act: 'mortgage' })).toBeNull();
-    expect(actionOf({ ...base, act: 'offer' })).toBeNull();
+    // Without anyone to trade with it is an offer of a draw, for chess.
+    expect(actionOf({ ...base, act: 'offer' })).toEqual({ act: 'offer' });
+    expect(actionOf({ ...base, act: 'move', uci: 'e2e4' })).toEqual({ act: 'move', uci: 'e2e4' });
+    expect(actionOf({ ...base, act: 'move' })).toBeNull();
+    expect(actionOf({ ...base, act: 'refuse' })).toEqual({ act: 'refuse' });
     expect(actionOf({ ...base, act: 'offer', to: 'red', giveCash: 100, want: [3] })).toEqual({ act: 'offer', to: 'red', give: [], want: [3], giveCash: 100, wantCash: 0 });
     for (const act of ['roll', 'fine', 'pass', 'buy', 'decline', 'drop', 'accept', 'reject', 'bankrupt', 'end']) expect(actionOf({ ...base, act })).toEqual({ act });
   });

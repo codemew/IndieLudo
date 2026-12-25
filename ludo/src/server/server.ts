@@ -10,6 +10,8 @@ import { NET_PING_INTERVAL_MS, NET_PING_TIMEOUT_MS } from '../shared/net.js';
 import { rollUpdateOf } from '../shared/rollUpdate.js';
 import { eventsFor, viewFor } from '../shared/powers.js';
 import { winnersOf } from '../shared/rules.js';
+import { parseFen } from '../shared/chess/rules.js';
+import { tableWinners } from '../shared/tables.js';
 import type { Color } from '../shared/types.js';
 import { apiRouter } from './api.js';
 import { compressedAssets } from './assets.js';
@@ -33,6 +35,9 @@ import { loadTls, type TlsMaterial } from './tls.js';
 import { UserService } from './users.js';
 import { VoiceManager } from './voice.js';
 import { VoiceServer } from './sfu.js';
+import { ChessEngine } from './chess/engine.js';
+import { ChessSchool } from './chess/school.js';
+import { chooseMove } from './chess/cpu.js';
 
 /** The package.json version (same path from src/server and dist/server). */
 const APP_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -58,6 +63,8 @@ export interface StartOptions {
    * when `isp.enabled` (never for an in-memory database, as tests use); null shows no ISP.
    */
   isp?: { lookup(ip: string): string; start?(): Promise<void>; stop?(): void } | null;
+  /** Scales how long the chess engine looks at a move (tests: less). */
+  chessEffort?: number;
   /** How long changes wait before the online list is sent to everyone (ms). */
   presenceDelayMs?: number;
 }
@@ -152,6 +159,9 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     },
   });
 
+  const engine = new ChessEngine({ log });
+  const school = new ChessSchool({ db, engine, log, send: (userId, view) => io?.to(rooms.user(userId)).emit('chess:game', view), ...(opts.botDelayMs !== undefined && { paceMs: opts.botDelayMs }), ...(opts.chessEffort !== undefined && { effort: opts.chessEffort }) });
+
   const tables: TableGames = new TableGames({
     db,
     dice: opts.dice ?? cryptoDice,
@@ -161,11 +171,13 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     botDelayMs: opts.botDelayMs,
     animScale: opts.animScale,
     log,
+    // Only a bot in a lobby's game is played by the engine; games between people never touch it.
+    chessMove: async (state) => (await chooseMove(parseFen(state.fen), state.moves.length, engine, school.book, { style: 'lion', strength: state.rules.level ?? 1400 }))?.uci ?? null,
     onUpdate: (state, events) => io?.to(rooms.game(state.id)).emit('table:state', { state, ...(events && { events }) }),
     onGameOver: (state) => {
       votes.cancel(state.id);
       for (const seat of state.seats) {
-        if (seat.userId !== null && users.get(seat.userId)) users.recordGame(seat.userId, state.ranks[0] === seat.color);
+        if (seat.userId !== null && users.get(seat.userId)) users.recordGame(seat.userId, tableWinners(state).includes(seat.color));
       }
       lobbies.finishGame(state.lobbyId, state.botBattle === true);
     },
@@ -301,6 +313,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     lobbies,
     games,
     tables,
+    school,
     voice,
     sfu,
     net,
@@ -459,6 +472,8 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
       games.shutdown();
       tables.shutdown();
       votes.shutdown();
+      school.close();
+      engine.close();
       sfu.shutdown();
       await new Promise<void>((r) => io!.close(() => r()));
       if (redirect) await new Promise<void>((r) => redirect!.close(() => r()));

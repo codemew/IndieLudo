@@ -28,6 +28,14 @@ const HOW: Record<GameKind, readonly string[]> = {
     'Short of money? Sell buildings or pledge squares. If that isn’t enough, you are bankrupt.',
     'The richest player after the last round wins, or the last one standing.',
   ],
+  chess: [
+    'White moves first. A lobby’s two seats are White and Black: tap a seat or ⇄ to change sides.',
+    'Tap a piece to see where it can go, then tap the square. Dragging works too.',
+    'Each of you has a clock, and gets a few seconds back after every move. Out of time is lost.',
+    '🤝 You can offer a draw at any time. Three times the same position, or fifty moves without a capture or a pawn move, are a draw as well.',
+    'Whoever leaves has given up. If your connection drops, your clock runs on, and nobody plays for you.',
+    'No hints and no computer here. For those there is the ♟️ chess school on the home screen.',
+  ],
 };
 
 /** The rules of a game, in a few lines. */

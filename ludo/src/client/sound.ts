@@ -21,7 +21,9 @@ export type Sfx =
   // Snakes & Ladders
   | 'snake' | 'ladder' | 'gift' | 'bump'
   // Business
-  | 'cash' | 'pay' | 'buy' | 'build' | 'sell' | 'gavel' | 'bid' | 'card' | 'jail' | 'free' | 'deal' | 'bankrupt' | 'round';
+  | 'cash' | 'pay' | 'buy' | 'build' | 'sell' | 'gavel' | 'bid' | 'card' | 'jail' | 'free' | 'deal' | 'bankrupt' | 'round'
+  // Chess
+  | 'place' | 'take' | 'castle' | 'check' | 'checkmate' | 'promote' | 'oops' | 'insight';
 
 export function unlock(): void {
   try {
@@ -525,6 +527,49 @@ const SOUNDS: Record<Sfx, () => void> = {
   round() {
     bell(1047, 0, 0.12, 1.1);
     bell(784, 0.22, 0.12, 1.3);
+  },
+  // ---------- chess: wood and felt ----------
+  place() {
+    clack(0, 0.34, 1.05);
+    thud(0.004, 0.2, 150);
+  },
+  take() {
+    // One piece knocks the other over.
+    clack(0, 0.4, 1.5);
+    clack(0.05, 0.3, 0.9);
+    thud(0.055, 0.28, 120);
+    clack(0.17, 0.12, 1.25);
+  },
+  castle() {
+    clack(0, 0.32, 1);
+    clack(0.15, 0.36, 0.85);
+    thud(0.155, 0.24, 110);
+  },
+  check() {
+    clack(0, 0.36, 1.1);
+    thud(0.004, 0.22, 140);
+    bell(880, 0.06, 0.13, 0.7);
+    bell(1175, 0.16, 0.11, 0.9);
+  },
+  checkmate() {
+    clack(0, 0.5, 0.8);
+    thud(0.01, 0.5, 70);
+    brass([196, 247, 294], 0.12, 0.5, 0.05);
+    brass([262, 330, 392], 0.5, 1, 0.06);
+  },
+  promote() {
+    clack(0, 0.3, 1);
+    [523, 659, 784, 1047, 1319].forEach((f, i) => bell(f, 0.05 + i * 0.06, 0.1, 0.9));
+  },
+  oops() {
+    // A low, soft "hm?": something to think about, not a punishment.
+    mallet(311, 0, 0.2, 0.3);
+    mallet(262, 0.16, 0.2, 0.5);
+  },
+  insight() {
+    mallet(784, 0, 0.16, 0.24);
+    bell(1175, 0.09, 0.12, 0.8);
+    bell(1568, 0.18, 0.1, 1.1);
   },
 };
 

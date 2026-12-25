@@ -359,6 +359,22 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       if (!emotes.take()) throw new AppError('SLOW_DOWN', 429);
       io.to(rooms.game(p.gameId)).emit('game:emote', { gameId: p.gameId, from: userId, name: me().username, color: seat?.color ?? null, emote: p.emote, ...(p.to && { to: p.to }) });
     });
+    // ---- The chess school: a player's own training games, seen by nobody else ----
+    on('chess:home', SCHEMAS.empty, () => ({ ok: true, data: ctx.school.home(userId) }));
+    on('chess:level', SCHEMAS.chessLevel, (p) => ({ ok: true, data: ctx.school.setLevel(userId, p.level) }));
+    on('chess:talk', SCHEMAS.chessTalk, (p) => void ctx.school.setHelp(userId, p.help));
+    on('chess:start', SCHEMAS.chessStart, (p) => ({ ok: true, data: ctx.school.start(userId, p) }));
+    on('chess:open', SCHEMAS.gameRef, (p) => ({ ok: true, data: ctx.school.open(userId, p.gameId) }));
+    // Answered when the move is on the board; judging it and the computer's move follow as `chess:game`.
+    on('chess:move', SCHEMAS.chessMove, (p) => void ctx.school.move(userId, p));
+    on('chess:again', SCHEMAS.chessTurn, (p) => void ctx.school.again(userId, p));
+    on('chess:keep', SCHEMAS.chessTurn, (p) => void ctx.school.keep(userId, p));
+    on('chess:hint', SCHEMAS.chessTurn, (p) => ctx.school.help(userId, p));
+    on('chess:resign', SCHEMAS.gameRef, (p) => void ctx.school.resign(userId, p.gameId));
+    on('chess:drill', SCHEMAS.chessDrill, (p) => ({ ok: true, data: ctx.school.drill(userId, p) }));
+    on('chess:solved', SCHEMAS.chessSolved, (p) => ({ ok: true, data: ctx.school.solved(userId, p) }));
+    on('chess:lesson', SCHEMAS.chessLesson, (p) => void ctx.school.lessonDone(userId, p.id));
+
     on('game:respawn', null, (p) => ctx.games.respawn(userId, p));
 
     // ---- Votes to abandon a game: the host asks, everyone playing answers ----

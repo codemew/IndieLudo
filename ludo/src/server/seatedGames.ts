@@ -42,6 +42,12 @@ export abstract class SeatedGames<S extends SeatedState, E> {
   protected abstract kindOf(state: S): GameKind;
   /** Starts the timer of whoever is to act. */
   protected abstract schedule(game: LiveGame<S, E>): void;
+  /** Whether a bot plays on for someone who has been offline for a while. */
+  protected takesOver(_state: S): boolean {
+    return true;
+  }
+  /** A game was read back after a restart. */
+  protected woke(_state: S): void {}
   /** Sends the state to the phones. */
   protected abstract send(state: S, events?: E[]): void;
 
@@ -91,6 +97,7 @@ export abstract class SeatedGames<S extends SeatedState, E> {
       const state = JSON.parse(row.state_json) as S;
       const game: LiveGame<S, E> = { state, graceTimers: new Map(), seen: new Set(), lastEvents: [] };
       this.games.set(state.id, game);
+      this.woke(state);
       for (const seat of state.seats) {
         if (seat.controller === 'bot') continue;
         seat.connected = false;
@@ -224,7 +231,7 @@ export abstract class SeatedGames<S extends SeatedState, E> {
       userId,
       setTimeout(() => {
         game.graceTimers.delete(userId);
-        if (!seat.connected && seat.controller === 'human' && !game.state.finished) {
+        if (!seat.connected && seat.controller === 'human' && !game.state.finished && this.takesOver(game.state)) {
           seat.controller = 'takeover';
           this.base.log?.(`[game ${game.state.id}] ${seat.username} offline for ${this.base.disconnectGraceSec}s; bot takes over`);
           this.touch(game);

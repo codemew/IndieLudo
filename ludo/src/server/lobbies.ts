@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
 import { boardOf, BOARD_SIZES, type BoardSize } from '../shared/board.js';
-import { MAX_SEATS, MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, SWAP_REQUEST_MS, type AdminLobby, type Color, type LobbyMember, type LobbySpectator, type LobbyStatus, type LobbySummary, type PublicLobby, type SwapEnd, type SwapRequest } from '../shared/types.js';
+import { CHESS_COLORS, MAX_SEATS, MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, SWAP_REQUEST_MS, type AdminLobby, type Color, type LobbyMember, type LobbySpectator, type LobbyStatus, type LobbySummary, type PublicLobby, type SwapEnd, type SwapRequest } from '../shared/types.js';
 import { humanIds } from '../shared/lobbyPeople.js';
-import { isGameKind, type GameKind, type TableKind } from '../shared/games.js';
+import { isGameKind, seatsFor, type GameKind, type TableKind } from '../shared/games.js';
+import { BOT_LEVELS, CLOCKS, type ChessRules } from '../shared/chess/duel.js';
 import { ROUND_CHOICES, type BusinessRules } from '../shared/business.js';
 import type { LobbyRules } from '../shared/protocol.js';
 import type { SnakesRules } from '../shared/snakes.js';
-import { DEFAULT_BUSINESS_RULES, DEFAULT_SNAKES_RULES } from '../shared/tables.js';
+import { DEFAULT_BUSINESS_RULES, DEFAULT_CHESS_RULES, DEFAULT_SNAKES_RULES } from '../shared/tables.js';
 import { THEMES, themeAfter, type ThemeId } from '../shared/themes.js';
 import type { DB } from './db.js';
 import { AppError } from './errors.js';
@@ -43,6 +44,7 @@ export interface Lobby {
   game?: GameKind;
   snakes?: SnakesRules;
   business?: BusinessRules;
+  chess?: ChessRules;
   /** The theme of the board being played on, or of the next one while waiting: every game gets another. */
   theme?: ThemeId;
 }
@@ -51,6 +53,7 @@ export const gameOf = (l: Pick<Lobby, 'game'>): GameKind => l.game ?? 'ludo';
 /** The rules the lobby's next game of Snakes & Ladders or Business is played by: the host's, over the usual ones. */
 export const snakesRulesOf = (l: Pick<Lobby, 'snakes'>): SnakesRules => ({ ...DEFAULT_SNAKES_RULES, ...l.snakes });
 export const businessRulesOf = (l: Pick<Lobby, 'business'>): BusinessRules => ({ ...DEFAULT_BUSINESS_RULES, ...l.business });
+export const chessRulesOf = (l: Pick<Lobby, 'chess'>): ChessRules => ({ ...DEFAULT_CHESS_RULES, ...l.chess });
 
 /** `{ avatar }` for a member or spectator, or nothing when there is none (keeps saved lobbies small). */
 const avatarOf = (who: { avatar?: string }): { avatar?: string } => (who.avatar ? { avatar: who.avatar } : {});
@@ -98,7 +101,7 @@ export const MAX_MEMBERS = MAX_SEATS;
 
 /** A lobby's seats (4, 5 or 6) and their colours. */
 const sizeOf = (l: Lobby): BoardSize => l.size ?? 4;
-const colorsOf = (l: Lobby): readonly Color[] => boardOf(sizeOf(l)).colors;
+const colorsOf = (l: Lobby): readonly Color[] => (gameOf(l) === 'chess' ? CHESS_COLORS : boardOf(sizeOf(l)).colors);
 
 export function hashLobbyPassword(password: string): string {
   const salt = crypto.randomBytes(16);
@@ -182,6 +185,7 @@ export class LobbyManager {
         teams: this.teamsOn(l),
         share: Boolean(this.teamsOn(l) && l.share),
         size: sizeOf(l),
+        ...(gameOf(l) === 'chess' && { seats: 2 as const }),
         ...(gameOf(l) === 'ludo'
           ? { ...(l.powerUps && { powerUps: true }), ...(l.golden && { golden: true }), ...(l.portals && { portals: true }) }
           : { game: gameOf(l) as TableKind }),
@@ -222,6 +226,7 @@ export class LobbyManager {
       game: gameOf(l),
       snakes: snakesRulesOf(l),
       business: businessRulesOf(l),
+      chess: chessRulesOf(l),
     };
   }
 
@@ -244,7 +249,7 @@ export class LobbyManager {
       name,
       hostId: user.id,
       passwordHash: hashLobbyPassword(input.password),
-      members: [{ color: this.randomColor(boardOf(4).colors), userId: user.id, username: user.username, ...avatarOf(user), isBot: false, ready: false, connected: true }],
+      members: [{ color: this.randomColor(input.game === 'chess' ? CHESS_COLORS : boardOf(4).colors), userId: user.id, username: user.username, ...avatarOf(user), isBot: false, ready: false, connected: true }],
       spectators: [],
       status: 'waiting',
       gameId: null,
@@ -273,7 +278,7 @@ export class LobbyManager {
       if (lobby.spectators.length >= MAX_SPECTATORS) throw new AppError('TOO_MANY_WATCHING', 409);
     } else {
       if (lobby.status !== 'waiting') throw new AppError('GAME_IN_PROGRESS', 409);
-      if (lobby.members.length >= sizeOf(lobby)) throw new AppError('LOBBY_FULL', 409);
+      if (lobby.members.length >= seatsFor(lobby)) throw new AppError('LOBBY_FULL', 409);
     }
     this.leaveWaitingLobby(user.id);
     if (watch) lobby.spectators.push({ userId: user.id, username: user.username, ...avatarOf(user), connected: true });
@@ -301,6 +306,8 @@ export class LobbyManager {
     this.byUser.delete(userId);
     if (seated && lobby.status === 'playing') this.opts.onLeaveGame?.(lobby, userId);
     this.opts.onMemberLeft?.(lobby, userId);
+    // Leaving a chess game ends it, and with nobody else about that has closed the lobby already.
+    if (!this.lobbies.has(lobby.id)) return;
     const humans = humanIds(lobby);
     if (humans.length === 0) {
       this.close(lobby);
@@ -435,7 +442,21 @@ export class LobbyManager {
     const lobby = this.hostLobby(userId);
     if (!isGameKind(game)) throw new AppError('BAD_PAYLOAD');
     if (gameOf(lobby) === game) return lobby;
+    const seats = seatsFor({ game, size: sizeOf(lobby) });
+    if (lobby.members.length > seats) {
+      // Chess is for two: bots make room, people are asked to (they can watch).
+      const people = lobby.members.filter((m) => !m.isBot);
+      if (people.length > seats) throw new AppError('CHESS_FOR_TWO', 409);
+      lobby.members = [...people, ...lobby.members.filter((m) => m.isBot).slice(0, seats - people.length)];
+    }
     lobby.game = game;
+    // White and Black instead of the board's colours, and back again.
+    const colors = colorsOf(lobby);
+    this.dropSwaps((r) => r.lobbyId === lobby.id, 'cancelled');
+    for (const m of lobby.members.filter((x) => !colors.includes(x.color))) {
+      m.color = this.freeColor(lobby);
+      if (m.isBot) m.username = botName(m.color);
+    }
     for (const m of lobby.members) m.ready = m.isBot;
     this.changed(lobby);
     return lobby;
@@ -479,12 +500,15 @@ export class LobbyManager {
       throw new AppError('BAD_MOVE_TIME');
     }
     if (rules.rounds !== undefined && !(ROUND_CHOICES as readonly number[]).includes(rules.rounds)) throw new AppError('BAD_PAYLOAD');
-    const rulesNow = () => JSON.stringify([Boolean(lobby.powerUps), Boolean(lobby.golden), Boolean(lobby.portals), snakesRulesOf(lobby), businessRulesOf(lobby)]);
+    if (rules.clock !== undefined && !CLOCKS[rules.clock]) throw new AppError('BAD_PAYLOAD');
+    if (rules.level !== undefined && !(BOT_LEVELS as readonly number[]).includes(rules.level)) throw new AppError('BAD_PAYLOAD');
+    const rulesNow = () => JSON.stringify([Boolean(lobby.powerUps), Boolean(lobby.golden), Boolean(lobby.portals), snakesRulesOf(lobby), businessRulesOf(lobby), chessRulesOf(lobby)]);
     const before = rulesNow();
     const secondsBefore = this.moveSecondsOf(lobby);
     for (const key of ['powerUps', 'golden', 'portals'] as const) if (rules[key] !== undefined) lobby[key] = rules[key];
     for (const key of ['freshBoard', 'surprises', 'bumps', 'pickDie'] as const) if (rules[key] !== undefined) lobby.snakes = { ...lobby.snakes, [key]: rules[key] };
     for (const key of ['auctions', 'jackpot', 'rounds'] as const) if (rules[key] !== undefined) lobby.business = { ...lobby.business, [key]: rules[key] };
+    for (const key of ['clock', 'level'] as const) if (rules[key] !== undefined) lobby.chess = { ...lobby.chess, [key]: rules[key] };
     if (rules.moveSeconds !== undefined) lobby.moveSeconds = rules.moveSeconds;
     // The move time is only a pace: changing it alone doesn't make everyone ready again.
     const rulesChanged = rulesNow() !== before;
@@ -513,7 +537,7 @@ export class LobbyManager {
     this.dropSwaps((r) => r.lobbyId === lobby.id, 'cancelled');
     lobby.size = size;
     if (size !== 4) lobby.teams = false;
-    const colors = boardOf(size).colors;
+    const colors = colorsOf(lobby);
     for (const m of lobby.members.filter((x) => !colors.includes(x.color))) {
       m.color = this.freeColor(lobby);
       if (m.isBot) m.username = botName(m.color);
@@ -526,7 +550,7 @@ export class LobbyManager {
   /** Adds a bot on the seat the host tapped (`color`), or on a random free seat if none was given. */
   addBot(userId: number, color?: Color): Lobby {
     const lobby = this.hostLobby(userId);
-    if (lobby.members.length >= sizeOf(lobby)) throw new AppError('LOBBY_FULL', 409);
+    if (lobby.members.length >= seatsFor(lobby)) throw new AppError('LOBBY_FULL', 409);
     if (color !== undefined && !colorsOf(lobby).includes(color)) throw new AppError('INVALID_COLOR');
     if (color !== undefined && lobby.members.some((m) => m.color === color)) throw new AppError('COLOR_TAKEN', 409);
     const seat = color ?? this.freeColor(lobby);

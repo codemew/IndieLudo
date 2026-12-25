@@ -110,6 +110,7 @@ function connectSocket(token: string): void {
       s.on('game:roll', (u) => onRollUpdate(u));
       s.on('table:state', (u) => onTableUpdate(u));
       s.on('game:emote', (e) => emoteHandler?.(e));
+      s.on('chess:game', (v) => state.training?.id === v.id && update({ training: v }));
       s.on('game:theme', (e) => onTheme(e));
       s.on('game:forced', (u) => update({ forcedRoll: u.value ? { gameId: u.gameId, value: u.value } : null }));
       s.on('game:abandonVote', (v) => update({ abandonVote: v }));
@@ -172,7 +173,7 @@ async function onHello(h: Hello): Promise<void> {
 }
 
 /** Whether a game is on the screen, whichever it is. */
-const inGame = (): boolean => ['game', 'snakes', 'business'].includes(currentScreen() ?? '');
+const inGame = (): boolean => ['game', 'snakes', 'business', 'chess'].includes(currentScreen() ?? '');
 
 /** No game any more: nothing to come back to. */
 function forgetGames(): void {
@@ -320,7 +321,7 @@ export function signOut(message?: string): void {
   disconnect();
   storage.remove(KEYS.session);
   storage.remove(KEYS.lastGame);
-  update({ user: null, isAdmin: false, forcedRoll: null, lobby: null, game: null, voice: null, net: null, lobbies: [], onlineUsers: [] });
+  update({ user: null, isAdmin: false, forcedRoll: null, lobby: null, game: null, school: null, training: null, voice: null, net: null, lobbies: [], onlineUsers: [] });
   go('signup');
   if (message) toast(message, 'error', 3500);
 }

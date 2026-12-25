@@ -1,9 +1,10 @@
 import { BOARD_SIZES, type BoardSize } from '../../shared/board.js';
 import { avatarFace } from '../../shared/avatars.js';
 import { ROUND_CHOICES } from '../../shared/business.js';
-import { GAME_INFO, type GameKind } from '../../shared/games.js';
-import { DEFAULT_BUSINESS_RULES, DEFAULT_SNAKES_RULES } from '../../shared/tables.js';
-import { MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, POWERS, TEAMMATE, type Color, type LobbyMember, type PublicLobby } from '../../shared/types.js';
+import { BOT_LEVELS, CLOCKS } from '../../shared/chess/duel.js';
+import { GAME_INFO, seatsFor, type GameKind } from '../../shared/games.js';
+import { DEFAULT_BUSINESS_RULES, DEFAULT_CHESS_RULES, DEFAULT_SNAKES_RULES } from '../../shared/tables.js';
+import { CHESS_COLORS, MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, POWERS, TEAMMATE, type Color, type LobbyMember, type PublicLobby } from '../../shared/types.js';
 import { gameCards, screenOf } from '../gameArt.js';
 import { openHowToPlay } from '../howToPlay.js';
 import { POWER_INFO } from '../powerInfo.js';
@@ -96,6 +97,16 @@ export function lobbyScreen(root: HTMLElement): () => void {
           ${ruleCheck('auctions', '🔨 Auctions', 'A square its player doesn’t buy goes to the highest bidder')}
           ${ruleCheck('jackpot', '🏖️ Holiday jackpot', 'Taxes and fines pile up for whoever lands on Holiday')}
         </div>
+        <div class="rules-of" data-for="chess" hidden>
+          <div class="mode-switch clock-switch" id="clock" role="radiogroup" aria-label="Time for each player">
+            ${CLOCKS.map((c, i) => `<button class="mode-opt" data-clock="${i}" role="radio" aria-label="${c.minutes} minutes each, ${c.plus} seconds more per move">${c.minutes}+${c.plus}</button>`).join('')}
+          </div>
+          <p class="muted small center" id="clock-note"></p>
+          <div class="mode-switch level-switch" id="bot-level" role="radiogroup" aria-label="How strong the bot plays">
+            <span class="switch-cap" aria-hidden="true">🤖</span>
+            ${BOT_LEVELS.map((n) => `<button class="mode-opt" data-level="${n}" role="radio" aria-label="The bot plays at ${n}">${n}</button>`).join('')}
+          </div>
+        </div>
       </div>
       <div class="lobby-people">
         <p class="muted small center mode-note" id="mode-note"></p>
@@ -148,6 +159,8 @@ export function lobbyScreen(root: HTMLElement): () => void {
   const checks = [...root.querySelectorAll<HTMLInputElement>('input[data-rule]')];
   for (const c of checks) c.onchange = () => void act('lobby:rules', { [c.dataset.rule!]: c.checked });
   root.querySelectorAll<HTMLButtonElement>('#rounds .mode-opt').forEach((b) => (b.onclick = () => void act('lobby:rules', { rounds: Number(b.dataset.rounds) })));
+  root.querySelectorAll<HTMLButtonElement>('#clock .mode-opt').forEach((b) => (b.onclick = () => void act('lobby:rules', { clock: Number(b.dataset.clock) })));
+  root.querySelectorAll<HTMLButtonElement>('#bot-level .mode-opt').forEach((b) => (b.onclick = () => void act('lobby:rules', { level: Number(b.dataset.level) })));
   root.querySelectorAll<HTMLButtonElement>('.size-opt').forEach((b) => (b.onclick = () => void act('lobby:size', { size: Number(b.dataset.size) })));
 
   const render = () => {
@@ -180,6 +193,19 @@ export function lobbyScreen(root: HTMLElement): () => void {
     $(root, '#game-line').textContent = `${GAME_INFO[game].tagline} · ⏱ ${GAME_INFO[game].minutes}`;
     root.querySelectorAll<HTMLElement>('[data-for]').forEach((x) => (x.hidden = x.dataset.for !== game));
     const rules: Record<string, boolean | number | undefined> = { portals: lobby.portals, ...DEFAULT_SNAKES_RULES, ...lobby.snakes, ...DEFAULT_BUSINESS_RULES, ...lobby.business };
+    const chess = { ...DEFAULT_CHESS_RULES, ...lobby.chess };
+    const pick = (sel: string, on: (b: HTMLElement) => boolean) =>
+      root.querySelectorAll<HTMLButtonElement>(sel).forEach((b) => {
+        b.classList.toggle('on', on(b));
+        b.setAttribute('aria-checked', String(on(b)));
+        b.disabled = !isHost;
+      });
+    pick('#clock .mode-opt', (b) => Number(b.dataset.clock) === chess.clock);
+    pick('#bot-level .mode-opt', (b) => Number(b.dataset.level) === chess.level);
+    const time = CLOCKS[chess.clock];
+    $(root, '#clock-note').textContent = `${time.name}: ${time.minutes} minutes each, and ${time.plus} seconds more with every move.`;
+    // The bot's strength matters only when one sits here.
+    $(root, '#bot-level').hidden = !lobby.members.some((m) => m.isBot);
     for (const c of checks) {
       c.checked = Boolean(rules[c.dataset.rule!]);
       c.disabled = !isHost;
@@ -193,6 +219,10 @@ export function lobbyScreen(root: HTMLElement): () => void {
 
     // Classic or Team-up, and 4, 5 or 6 players: the host picks; everyone sees which.
     const size = lobby.size ?? 4;
+    // Chess has two seats, White and Black; teams and board sizes are Ludo's.
+    const seatCount = seatsFor(lobby);
+    const teams = lobby.teams && game === 'ludo';
+    $(root, '#size').hidden = game === 'chess';
     root.querySelectorAll<HTMLButtonElement>('#mode .mode-opt').forEach((b) => {
       const on = (b.dataset.teams === '1') === lobby.teams;
       b.classList.toggle('on', on);
@@ -208,7 +238,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
       b.disabled = !isHost || (!on && lobby.members.length > n);
     });
     // An optional rule of Team-up: the host ticks it, everyone sees it.
-    $(root, '#share-rule').hidden = !lobby.teams;
+    $(root, '#share-rule').hidden = !teams;
     share.checked = Boolean(lobby.share);
     share.disabled = !isHost;
     // The other optional rules work in any mode and on any board.
@@ -232,9 +262,9 @@ export function lobbyScreen(root: HTMLElement): () => void {
     const seats = $(root, '#seats');
     seats.innerHTML = '';
     seats.classList.toggle('seats-many', size > 4);
-    for (const color of SEAT_ORDER[size]) {
+    for (const color of game === 'chess' ? CHESS_COLORS : SEAT_ORDER[size]) {
       const m = lobby.members.find((x) => x.color === color);
-      seats.appendChild(seatCard(color, m, { me, isHost, watching, hostId: lobby.hostId, act, teams: lobby.teams, myColor: mine?.color }));
+      seats.appendChild(seatCard(color, m, { me, isHost, watching, hostId: lobby.hostId, act, teams, myColor: mine?.color }));
     }
     renderWatchers($(root, '#watchers'), lobby, { me, isHost, act });
     paintLive();
@@ -243,7 +273,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
 
     const actions = $(root, '#actions');
     actions.innerHTML = '';
-    const free = size - lobby.members.length;
+    const free = seatCount - lobby.members.length;
     const extras = el(`<div class="lobby-extras"></div>`);
     if (mine && lobby.spectators.length < MAX_SPECTATORS) {
       const b = el<HTMLButtonElement>(`<button class="chip" id="spectate">👀 Watch instead</button>`);
@@ -261,13 +291,13 @@ export function lobbyScreen(root: HTMLElement): () => void {
     if (extras.childElementCount) actions.appendChild(extras);
     if (isHost) {
       const notReady = lobby.members.filter((m) => !m.isBot && m.userId !== me && !m.ready).length;
-      const enough = lobby.teams ? lobby.members.length === 4 : lobby.members.length >= 2;
+      const enough = teams ? lobby.members.length === 4 : lobby.members.length >= 2;
       const botBattle = enough && lobby.members.every((m) => m.isBot);
       const btn = el<HTMLButtonElement>(`<button class="btn btn-primary btn-xl" id="start">${botBattle ? '🤖 Start bot battle' : 'Start game'}</button>`);
       btn.disabled = !enough || notReady > 0;
       btn.onclick = () => act('lobby:start');
       const hint = !enough
-        ? lobby.teams
+        ? teams
           ? 'Team-up needs all 4 seats: fill the open ones with bots?'
           : `Need at least 2 ${watching ? 'bots or players' : 'players'} — add a bot?`
         : notReady

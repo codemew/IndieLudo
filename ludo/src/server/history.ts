@@ -1,7 +1,7 @@
 import { gameAwards } from '../shared/awards.js';
 import { winnersOf } from '../shared/rules.js';
 import type { GameState, MatchSummary } from '../shared/types.js';
-import { tableAwards, tableView, type TableState } from '../shared/tables.js';
+import { tableAwards, tableView, tableWinners, type TableState } from '../shared/tables.js';
 import type { DB } from './db.js';
 
 /** How many matches one page of the history holds, at most. */
@@ -62,7 +62,8 @@ export class MatchHistory {
 
 export function summarize(state: GameState | TableState, endedAt: number): MatchSummary {
   const table = 'kind' in state;
-  const winners = table ? [state.ranks[0]] : winnersOf(state);
+  const winners = table ? tableWinners(state) : winnersOf(state);
+  const draw = table && !winners.length;
   const awards = table ? tableAwards(state) : gameAwards(state);
   const teams = !table && state.teams;
   return {
@@ -80,6 +81,7 @@ export function summarize(state: GameState | TableState, endedAt: number): Match
           ...(state.portals && { portals: true as const }),
         }),
     ...(state.botBattle && { botBattle: true as const }),
+    ...(draw && { draw: true as const }),
     players: state.ranks.map((color, i) => {
       const seat = state.seats.find((s) => s.color === color)!;
       const left = seat.leftBy !== undefined;
@@ -89,7 +91,7 @@ export function summarize(state: GameState | TableState, endedAt: number): Match
         ...(seat.avatar && { avatar: seat.avatar }),
         bot: seat.controller === 'bot' && !left,
         userId: seat.userId ?? seat.leftBy ?? null,
-        place: teams ? (winners.includes(color) ? 1 : 2) : i + 1,
+        place: teams ? (winners.includes(color) ? 1 : 2) : draw ? 1 : i + 1,
         won: winners.includes(color),
         ...(state.surrendered?.includes(color) && { surrendered: true as const }),
         ...(left && { left: true as const }),

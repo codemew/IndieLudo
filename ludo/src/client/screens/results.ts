@@ -7,7 +7,7 @@ import { avatarFace } from '../../shared/avatars.js';
 import { MIN_ROLLS_FOR_LUCK, normalRange, rollCounts, rollOutliers, rollShares } from '../../shared/rolls.js';
 import { GAME_INFO } from '../../shared/games.js';
 import { winnersOf } from '../../shared/rules.js';
-import type { TableState } from '../../shared/tables.js';
+import { tableWinners, type TableState } from '../../shared/tables.js';
 import type { Color, GameState } from '../../shared/types.js';
 import { awardText, podiumLine, tableAwards, tableColumns, type StatColumn } from '../tableSummary.js';
 import { $, esc } from '../ui.js';
@@ -18,7 +18,9 @@ const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 export type AnyGame = GameState | TableState;
 export const isTable = (g: AnyGame): g is TableState => 'kind' in g;
 /** Who won: one player, or in Team-up both partners. */
-export const winnersIn = (g: AnyGame): Color[] => (isTable(g) ? g.ranks.slice(0, 1) : winnersOf(g));
+export const winnersIn = (g: AnyGame): Color[] => (isTable(g) ? tableWinners(g) : winnersOf(g));
+/** Nobody won: a draw in chess. */
+export const isDraw = (g: AnyGame): boolean => isTable(g) && g.finished && !winnersIn(g).length;
 export const isTeams = (g: AnyGame): boolean => !isTable(g) && Boolean(g.teams);
 
 export function resultsScreen(root: HTMLElement): void {
@@ -34,11 +36,12 @@ export function resultsScreen(root: HTMLElement): void {
   const icon = isTable(g) ? GAME_INFO[g.kind].icon : '🎲';
   const iWon = Boolean(myColor && winners.includes(myColor));
   const names = winners.map((c) => esc(g.seats.find((s) => s.color === c)?.username ?? 'Someone'));
-  const heading = teams ? (iWon ? 'Your team won!' : `${names.join(' & ')} win!`) : iWon ? 'You won!' : `${names[0] ?? 'Someone'} wins${g.botBattle ? ' the bot battle' : ''}`;
+  const draw = isDraw(g);
+  const heading = draw ? 'A draw' : teams ? (iWon ? 'Your team won!' : `${names.join(' & ')} win!`) : iWon ? 'You won!' : `${names[0] ?? 'Someone'} wins${g.botBattle ? ' the bot battle' : ''}`;
   root.innerHTML = `
     <div class="results">
       ${iWon ? `<div class="confetti">${confettiPieces(44)}</div>` : ''}
-      <div class="big-emoji">${iWon ? '🏆' : g.botBattle ? '🤖' : icon}</div>
+      <div class="big-emoji">${iWon ? '🏆' : draw ? '🤝' : g.botBattle ? '🤖' : icon}</div>
       <h2>${heading}</h2>
       ${matchSummary(g, myColor)}
       <div class="results-actions">
@@ -69,6 +72,7 @@ export function myColorIn(g: AnyGame, userId: number | undefined): Color | undef
  */
 export function matchSummary(g: AnyGame, myColor: Color | undefined): string {
   const winners = winnersIn(g);
+  const draw = isDraw(g);
   const teams = isTeams(g);
   const awards: ShownAward[] = isTable(g)
     ? tableAwards(g).map((a) => ({ ...a, text: awardText(g, a) }))
@@ -86,7 +90,7 @@ export function matchSummary(g: AnyGame, myColor: Color | undefined): string {
       const bot = seat.controller === 'bot' && seat.leftBy === undefined;
       return `
         <li class="podium-row p-${color}${teams ? ' team-row' : ''}" style="animation-delay:${200 + i * 140}ms">
-          <span class="place">${teams ? (winners.includes(color) ? '1st' : '2nd') : PLACES[i]}</span>
+          <span class="place">${teams ? (winners.includes(color) ? '1st' : '2nd') : draw ? '½' : PLACES[i]}</span>
           <span class="pchip-dot${seat.avatar && !bot ? ' has-avatar' : ''}">${bot ? '🤖' : esc(avatarFace(seat.avatar, seat.username))}</span>
           <span class="podium-who">
             <span class="podium-name"><span class="pn-text">${esc(seat.username)}</span>${color === myColor ? '<em>you</em>' : ''}${g.surrendered?.includes(color) ? '<span title="Surrendered">🏳️</span>' : ''}${seat.leftBy !== undefined ? '<span title="Left the game; a bot played on">🚪</span>' : ''}</span>
@@ -97,7 +101,7 @@ export function matchSummary(g: AnyGame, myColor: Color | undefined): string {
         </li>`;
     })
     .join('');
-  return `<ol class="podium">${rows}</ol>${matchStats(g.ranks, awards, nameOf, isTable(g) ? tableColumns(g) : ludoColumns(g), (c) => (isTable(g) ? (g.stats[c]?.rolls ?? [0, 0, 0, 0, 0, 0]) : rollCounts(g, c)))}`;
+  return `<ol class="podium">${rows}</ol>${matchStats(g.ranks, awards, nameOf, isTable(g) ? tableColumns(g) : ludoColumns(g), (c) => (isTable(g) ? ((g.stats[c] as { rolls?: number[] } | undefined)?.rolls ?? [0, 0, 0, 0, 0, 0]) : rollCounts(g, c)))}`;
 }
 
 /** The tabs under the awards: a radio-like group (one Tab stop, arrow keys, Home/End) that shows one panel. */

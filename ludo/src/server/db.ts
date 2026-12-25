@@ -62,6 +62,32 @@ const MIGRATIONS: string[] = [
   `CREATE INDEX games_history ON games (finished, updated_at);`,
   // Which game a saved game is (shared/games.ts): everything saved before there were others is Ludo.
   `ALTER TABLE games ADD COLUMN kind TEXT NOT NULL DEFAULT 'ludo';`,
+  // The chess school: what each player has learned, their games against the computer, and the
+  // positions they went wrong in, which come back as exercises (chess/learner.ts).
+  `CREATE TABLE chess_learners (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     data TEXT NOT NULL
+   );
+   CREATE TABLE chess_games (
+     id TEXT PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     data TEXT NOT NULL,
+     finished INTEGER NOT NULL DEFAULT 0,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX chess_games_user ON chess_games (user_id, finished, updated_at);
+   CREATE TABLE chess_cards (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     fen TEXT NOT NULL,
+     best TEXT NOT NULL,
+     played TEXT NOT NULL,
+     skill TEXT NOT NULL,
+     box INTEGER NOT NULL DEFAULT 0,
+     due_at INTEGER NOT NULL,
+     UNIQUE (user_id, fen)
+   );
+   CREATE INDEX chess_cards_due ON chess_cards (user_id, due_at);`,
 ];
 
 export function openDb(path: string): DB {

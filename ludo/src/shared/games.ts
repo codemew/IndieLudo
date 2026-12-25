@@ -2,8 +2,8 @@ import type { ThemeId } from './themes.js';
 import type { Color, Seat } from './types.js';
 
 /** The games a lobby can play. The host picks one; the seats, bots, voice chat and spectators work the same in all of them. */
-export type GameKind = 'ludo' | 'snakes' | 'business';
-export const GAME_KINDS: readonly GameKind[] = ['ludo', 'snakes', 'business'];
+export type GameKind = 'ludo' | 'snakes' | 'business' | 'chess';
+export const GAME_KINDS: readonly GameKind[] = ['ludo', 'snakes', 'business', 'chess'];
 
 export const isGameKind = (v: unknown): v is GameKind => GAME_KINDS.includes(v as GameKind);
 
@@ -11,6 +11,7 @@ export const GAME_INFO: Record<GameKind, { name: string; icon: string; tagline: 
   ludo: { name: 'Ludo', icon: '🎲', tagline: 'Race home, capture, grow a moustache', minutes: '20–40 min' },
   snakes: { name: 'Snakes & Ladders', icon: '🐍', tagline: 'Climb fast, mind the snakes', minutes: '5–15 min' },
   business: { name: 'Business', icon: '🏙️', tagline: 'Buy cities, build, trade, bankrupt your friends', minutes: '20–45 min' },
+  chess: { name: 'Chess', icon: '♟️', tagline: 'Play a friend, or learn with a teacher', minutes: '10–40 min' },
 };
 
 /** The games other than Ludo: they share one manager on the server and one kind of update to the phones. */
@@ -36,7 +37,7 @@ export interface SeatedState {
   theme?: ThemeId;
 }
 
-/** The state shared by the table games (Snakes & Ladders and Business). */
+/** The state shared by the table games (Snakes & Ladders, Business and chess). */
 export interface TableBase extends SeatedState {
   kind: TableKind;
   /** Epoch ms when the server acts for whoever is to act; 0 while it is already playing for them. */
@@ -79,6 +80,9 @@ export function bestOf<S>(colors: readonly Color[], stats: (c: Color) => S, list
     return best > 0 ? [{ ...a, value: best, colors: colors.filter((c) => of(c) === best) }] : [];
   });
 }
+
+/** How many can sit down for a game: chess is for two, the others for as many as the board has seats. */
+export const seatsFor = (l: { game?: GameKind; size?: number }): number => (l.game === 'chess' ? 2 : (l.size ?? 4));
 
 /** Out of the running: finished, or gave up (or went bankrupt). */
 export const isOut = (s: Pick<SeatedState, 'ranks' | 'surrendered'>, c: Color): boolean => s.ranks.includes(c) || Boolean(s.surrendered?.includes(c));

@@ -8,6 +8,7 @@ import {
   applySnakes,
   createSnakes,
   freshBoard,
+  tangle,
   outcomeOf,
   snakesActor,
   snakesAwards,
@@ -48,6 +49,16 @@ describe('the board', () => {
     }
     const s = make(['red', 'green'], { freshBoard: true });
     expect(s.ladders).toHaveLength(8);
+  });
+
+  it('a fresh board is laid out to be read: no more tangled than the classic one, as a rule', () => {
+    const classic = tangle([...CLASSIC_SNAKES, ...CLASSIC_LADDERS]);
+    const fresh = Array.from({ length: 100 }, (_, i) => freshBoard(seededRng(i + 1))).map((b) => tangle([...b.snakes, ...b.ladders]));
+    fresh.sort((x, y) => x - y);
+    expect(fresh[50]).toBeLessThanOrEqual(classic);
+    // Two that cross in the middle, against two side by side.
+    expect(tangle([[1, 91], [10, 100]])).toBeGreaterThan(0);
+    expect(tangle([[2, 22], [7, 27]])).toBe(0);
   });
 
   it('needs two players', () => {

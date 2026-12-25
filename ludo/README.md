@@ -1,6 +1,12 @@
 # Ludo
 
-A realtime multiplayer Ludo game for phones, made to be played in portrait in the browser. The server is the authority for everything: it rolls every die with Node's `crypto`, checks every move and runs every timer and bot. Phones only send "roll" or "move die *n* with token *t*".
+Three realtime multiplayer board games for phones, played in the browser on 3D boards:
+
+- **🎲 Ludo**, with 4, 5 or 6 players, Team-up, power ups, golden tokens and portals ([rules](#rules))
+- **🐍 Snakes & Ladders**, with surprise boxes, bumps and a choice of dice ([rules](#snakes--ladders))
+- **🏙️ Business**, a property game round the cities of India: buy, build, trade, auction, and bankrupt your friends ([rules](#business))
+
+The server is the authority for everything: it rolls every die with Node's `crypto`, checks every move and runs every timer and bot. Phones only send what their player wants to do, such as "roll", "move die *n* with token *t*" or "buy".
 
 ## Setting up a new host machine
 
@@ -89,7 +95,7 @@ Not something a script can install: two voice tests (`tests/sfu.integration.test
 npm run dev     # backend (tsx watch) + Vite with HMR on https://<LAN-IP>:5173
 npm test        # all unit and integration tests (the client screens run in happy-dom)
 npm run test:coverage  # the same, with line coverage; fails below 80% overall or 95% for src/shared and src/server
-npm run test:e2e  # builds, then plays the lobby, game, Team-up, wildcard, voice and results screens in headless Chrome (CHROME_PATH to pick one; skipped if none is found)
+npm run test:e2e  # builds, then plays the lobby, all three games, Team-up, wildcard, voice and results screens in headless Chrome (CHROME_PATH to pick one; skipped if none is found)
 npm run typecheck
 ```
 
@@ -106,6 +112,7 @@ npm run typecheck
    - **Changing it later:** tap your name tag at the top of the home screen (or ⋯ → Edit my profile). Your seat in the lobby, and in a game in progress, shows the new name to everyone at once.
    - **Avatars:** the same profile screen has 36 animals and pets to pick from (or none, to keep the first letter of your name). Your pick shows on the home screen and above your seat in the lobby, on your player card in the game and on the results podium, on every phone, and changes there the moment you save it. Bots keep the 🤖.
 4. **Lobby:**
+   - **Which game:** the home screen shows the three games; tap one, or **＋ Create lobby**, and pick it in the dialog. In the lobby the host can still change it: only that game's own rules are shown, **📖 How to play** explains it in a few lines, and choosing another game asks everyone to tap ready again. The lobby list says which game each lobby plays. Seats, bots, watching, bot battles, voice chat, reactions and the abandon vote work the same in all three.
    - Creating a lobby needs the creation password (`lobbyCreatePassword` from `config.json`, or one an admin set in the panel) and a lobby password of the creator's choosing. Friends join with that lobby password.
      - **Asked once per account:** after one correct entry the server remembers the account, and from then on it creates lobbies without the creation password, on any phone (the dialog says *✓ You can create lobbies without the creation password*). A new creation password (set in the admin panel, or changed in `config.json` while the server is down) forgets every remembered account, and an admin can forget one; the dialog then asks for it again.
    - **Home without leaving:** **‹** in the lobby goes to the home screen and keeps your seat. The home screen shows *You're in · your place is kept* with the lobby's name; tap it to go back. **🚪 Leave lobby** (under the seats) leaves for good. Joining or creating another lobby from the home screen leaves the one you are in, and its dialog says so.
@@ -137,6 +144,8 @@ npm run typecheck
    - **Next roll (a test aid):** an admin who is playing has **🎲 Next roll** in the ☰ game menu, with *Normal* and 1 to 6. Pick one and the next roll of their own seat is exactly that, not from the random source. It is used once (the menu goes back to *Normal* by itself, and a dot on ☰ shows while one is set), and it is also used if their turn is played for them after a timeout. It is for testing on your own devices: the item is not in anyone else's menu (a host who isn't an admin included), the server refuses the request from anyone who isn't an admin (and logs it), and no other player, bot or spectator is told: the roll looks like any other, only the admin's own phone hears that it was used. The rolls still count in that game's stats (so *Dice luck* for the admin reflects them).
 
 ## Rules
+
+These are Ludo's rules; the other two games have their own sections: [Snakes & Ladders](#snakes--ladders) and [Business](#business).
 
 - **Board:** the host picks **4, 5 or 6 players** in the lobby (new lobbies start at 4). A game can start with fewer players than seats; the empty seats are skipped.
   - **4 players:** the classic square board. Turns go clockwise: red → green → yellow → blue.
@@ -209,6 +218,10 @@ The host ticks **⚡ Power ups** in the lobby (any mode, any board). The five po
 
 The host ticks **👑 Golden token** in the lobby. When the game starts, one token of each player is made golden at random; it wears a crown. It **leaves base on any roll**, not only a 6, and when it is captured it goes back to **its start square** instead of to base. A surrender or a wildcard entry still sends it to base. It works with Power ups too.
 
+### Portals (optional)
+
+The host ticks **🌀 Portals** in the lobby. When the game starts, two pairs of portals (three on the 6-player board) open on ordinary squares of the track, in other places each game; each pair has its own colour. A token whose move **ends** on a portal comes out at its twin, on the same lap, and captures there as if it had walked in. So the same pair is a shortcut for one colour and a long way back for another. Passing over a portal does nothing. The markers show where a move really ends, bots count it in, and it works with Power ups, Golden token and Team-up.
+
 **Timers and bots:**
 - Rolling has `turnTimeoutSec` (30 s); choosing a token after the roll has the shorter **time to move**: the host sets it in the lobby with a slider, 5 to 10 seconds a second at a time (it starts at the server's `moveTimeoutSec`, 5 s); changing it doesn't undo anyone's ready. When either runs out, the server plays **the rest of that turn** for the player (rolls and moves), at bot speed. The player can tap to take over again at any point.
 - A missed turn shows as "missed n/5" on the player's chip. After **5 missed turns in a row**, or after `disconnectGraceSec` offline, a bot takes over the seat. The player gets the seat back by reconnecting, by making a move, or by tapping *take back*.
@@ -218,6 +231,53 @@ The host ticks **👑 Golden token** in the lobby. When the game starts, one tok
 **Effects:**
 - **Six streak:** the first six lights a warm amber fire along the floor under the dice queue (left side, fading out before the dice), and the second makes it a taller, deeper orange one, like a classic fire. Each has its own sound. The fire sits behind the controls without blocking taps. The cube keeps glowing in the colour of the player whose roll it is. Three sixes bring a sad face 😩 and a sad trombone.
 - **First blood:** the first capture of a game slams a red **FIRST BLOOD** banner across the board on every phone, showing who captured whom, with a drum hit.
+
+## Snakes & Ladders
+
+2 to 6 players, about 5 to 15 minutes. Roll and climb from beside the board to **100**. A ladder's foot takes you up, a snake's head swallows you and drops you at its tail.
+
+- **Exactly 100:** too many steps bounce back off it.
+- **A 6 rolls again**, but a third 6 in a row loses the turn (you stay where you are).
+- **The end:** the game goes on until one player is left; places are given in the order they reach 100.
+
+The host chooses the extras:
+
+| Rule | Starts | What it does |
+|---|---|---|
+| 🎁 Surprise boxes | on | Seven boxes on the board. Landing on one opens it: 🚀 up 10 squares, 🍌 back 4, 🧪 an antidote (the next snake doesn't bite), 🔀 change places with the player just ahead (the leader: with the one just behind), ❄️ the rival furthest ahead misses a turn, or 🎲 another roll. A new box drops somewhere else. |
+| 👊 Bumps | off | Land on someone and they are knocked back 10 squares |
+| 🎲 Pick a die | off | Roll two dice and use the one you like. Both buttons and both squares on the board show where each would take you |
+| 🗺️ New board every game | off | Eight snakes and eight ladders in new places, laid so that they cross as little as possible, instead of the classic board |
+
+## Business
+
+2 to 6 players, about 20 to 45 minutes. A property game in the tradition of Monopoly, with its own board, cards and prices: 40 squares round India, from Patna (₹600) to Mumbai (₹4,200), four stations and two utilities.
+
+- **Start:** everyone has ₹15,000, and collects ₹2,000 each time they pass or land on Start.
+- **Buying:** land on a square nobody owns and you may buy it. If you don't, it is **auctioned** to everyone: bids go round the table, from ₹100.
+- **Rent:** landing on someone else's square pays its owner. A whole colour doubles the rent of its empty cities. Two, three or four stations pay ₹500, ₹1,000 and ₹2,000; a utility pays the dice × ₹40, both × ₹100.
+- **Building:** with a whole colour you may build houses, evenly, up to four, then a hotel. The houses stand on the board, and the town in the middle grows with them.
+- **Trading:** on your turn, before rolling or after moving, offer any player any squares and money for theirs (up to three offers a turn).
+- **Doubles** roll again. A third double in a row goes to jail.
+- **Jail:** roll a double, pay ₹500 or use a pass. After the third try you pay and go.
+- **Cards:** *Lucky dip* and *News flash*, 12 cards each, shuffled by the server.
+- **Debt:** if you can't pay, sell buildings or pledge squares (a pledged square earns no rent until you pay it back with a tenth more). When everything you have wouldn't be enough, you are bankrupt: your squares go to whoever you owe, or back to the bank.
+- **The end:** after the last round, the richest player wins (cash, squares, buildings; pledged squares at half), or the last one standing before that.
+
+| Rule | Starts | What it does |
+|---|---|---|
+| Rounds | 20 | 10, 20, 40 or **No limit**. Without a limit the rents rise ×2, ×3 … from round 30 on, every 15 rounds, so that the game ends |
+| 🔨 Auctions | on | Off: a square its player doesn't buy stays with the bank |
+| 🏖️ Holiday jackpot | on | Taxes and fines pile up in the middle for whoever lands on Holiday |
+
+Tap any square to read its deed, and **🏘️** for everyone's property and the buttons to build, sell and pledge. Bots buy, bid, build, trade and answer your offers.
+
+## The table: 3D boards, themes and reactions
+
+- **3D boards:** every board leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. It is all CSS 3D: no graphics library, nothing more to download.
+- **Board look:** ☰ → **🎨 Board look** has five themes (Classic, Wooden, Midnight, Candy, Marble) and a **Flat** view, straight from above, for anyone who finds that easier to read. Both are kept on the phone, for all games; nobody else sees them.
+- **Reactions and throws:** the 😀 button at the top opens eight reactions, which pop out of your player card on every phone, and six things to throw at another player: 🍅 🥚 🩴 💐 ❤️ 🎈. They fly across the table and land on that player's card. People watching can join in too (their name shows). The server passes on four in a row, then one every two seconds.
+- **Less motion:** a phone set to reduce motion gets short, simple movements instead.
 
 ## Moustaches and heavy tokens
 
@@ -261,7 +321,9 @@ The results screen shows awards, each player's award icons on the podium, and un
 - **Ties:** a tied award goes to everyone tied.
 - **No score:** a stat nobody scored has no award.
 
-The lobby shows each player's lifetime wins (🏆) beside their name.
+The lobby shows each player's lifetime wins (🏆) beside their name; a win in any of the three games counts.
+
+**The other games** have the same screen with their own numbers. Snakes & Ladders: square reached, ladders, snakes, squares fallen, boxes and bumps. Business: what everyone was worth, rent, paid, bought, built and deals. Both have awards for the best in each, and Dice luck.
 - **Reactions:** tokens briefly turn into a face that plays its own little animation, then go back to normal. One of four is picked at random for each moment, never the same one twice in a row:
 
   | Moment | Reactions |
@@ -297,7 +359,7 @@ Once **every seat in the lobby is taken** (by people or bots: a seat a bot fills
 
 ## Match history
 
-The home screen's **📜 History** tab lists every finished match on the server, newest first, 20 at a time (**Show older matches** for more); **Mine** shows only the ones you played, also one you left before the end. Each card shows when it ended and how long it took, the mode and rules (Classic or Team-up, players, ⚡ Power ups, 👑 Golden, 🤖 bot battle), and every player's **place**, with a 👑 for the winners, 🏳️ for a surrender, 🚪 for someone who left (a bot played on) and the **awards** each won. Tap a card to open the match whole: the podium, the awards, the match stats and the **dice luck** of each player, as on the results screen. Games are kept in the database once finished; a game dropped because its lobby closed isn't listed.
+The home screen's **📜 History** tab lists every finished match on the server, newest first, 20 at a time (**Show older matches** for more); **Mine** shows only the ones you played, also one you left before the end. Each card shows when it ended and how long it took, the game, or for Ludo the mode and rules (Classic or Team-up, players, ⚡ Power ups, 👑 Golden, 🌀 Portals, 🤖 bot battle), and every player's **place**, with a 👑 for the winners, 🏳️ for a surrender, 🚪 for someone who left (a bot played on) and the **awards** each won. Tap a card to open the match whole: the podium, the awards, the match stats and the **dice luck** of each player, as on the results screen. Games are kept in the database once finished; a game dropped because its lobby closed isn't listed.
 
 ## Voice chat
 
@@ -447,7 +509,7 @@ The home screen has two tabs, **🏠 Lobbies** and **👥 Users** (with the numb
 
 ## Server authority and anti‑cheat
 
-- **What phones send:** only the intents `game:roll {gameId, version, actionId}` and `game:move {…, dieIndex, tokenId}` (plus `lap` or, with Power ups, `raid` or `back` where the move offers that choice). The server checks them against a strict schema and rejects any unknown field, such as `value`, `to` or `userId`.
+- **What phones send:** only the intents `game:roll {gameId, version, actionId}` and `game:move {…, dieIndex, tokenId}` (plus `lap` or, with Power ups, `raid` or `back` where the move offers that choice); in the other games `table:act {gameId, version, actionId, act, …}`, with what the act needs (which die, which square, a bid, an offer). The server checks them against a strict schema and rejects any unknown field, such as `value`, `to` or `userId`.
 - **Checks:** for each intent, the server checks:
   1. that it is this player's seat, taken from the session and never from the payload
   2. that the game is in the right phase
@@ -455,7 +517,7 @@ The home screen has two tabs, **🏠 Lobbies** and **👥 Users** (with the numb
   4. that the move is in the server's own list of legal moves
 
   Only then does it roll the die.
-- **Dice:** `crypto.randomInt(1, 7)` is uniform and comes from the operating system's cryptographic random generator. The server never sends random state or upcoming rolls (with Power ups, the seed for the power-up shuffles stays on the server too).
+- **Dice:** `crypto.randomInt(1, 7)` is uniform and comes from the operating system's cryptographic random generator. The server never sends random state or upcoming rolls (with Power ups, the seed for the power-up shuffles stays on the server too). In Business the order of the cards still to come is left out of what phones get, and a surprise box in Snakes & Ladders is only filled when it is opened.
 - **Cloaked tokens (Power ups):** each phone gets the game as its player may see it: an opponent's cloaked token is left out, with its moves and any legal move that would capture it, for players and spectators alike.
 - **Rate limits:**
   - Socket events use a token bucket, about 10 per second with bursts allowed, and a flooding socket is disconnected.
@@ -500,12 +562,17 @@ Environment variables override the file. The available ones are `LUDO_CONFIG`, `
 ## Project layout
 
 ```
-src/shared/   board geometry (4, 5 and 6 players), pure rules engine (wildcard entry, Team-up), slim roll updates, awards, voice route
+src/shared/   the rules of each game as pure functions: Ludo (rules.ts, board.ts, portals.ts, powers.ts),
+              Snakes & Ladders (snakes.ts), Business (business.ts; its board and cards in businessBoard.ts);
+              what the games share (games.ts, tables.ts); slim roll updates, awards, voice route
               ranking (ice.ts), socket protocol and schemas (used by server and client)
-src/server/   express + socket.io, config, sqlite, access gate, sessions, lobbies, game manager, bots, TLS
-src/client/   vanilla TS screens, SVG board, WAAPI token animations, 3D CSS dice, WebAudio sounds,
-              WebRTC voice chat (voice.ts)
-tests/        Vitest: rules (and a rules matrix), wildcard entry, Team-up, dice, users and sessions,
+src/server/   express + socket.io, config, sqlite, access gate, sessions, lobbies, TLS; seats, timers and
+              takeovers of any game (seatedGames.ts), Ludo (gameManager.ts, bot.ts), the other two
+              (tableGames.ts, tableBots.ts)
+src/client/   vanilla TS screens, WebAudio sounds, WebRTC voice chat (voice.ts); the 3D stage every board
+              stands on (board/stage.ts), themes (look.ts), the screen the table games share
+              (tableShell.ts), reactions (emoteUi.ts), SVG boards, WAAPI animations, CSS 3D dice and boxes
+tests/        Vitest: the rules of all three games (and a rules matrix), wildcard entry, Team-up, dice, users and sessions,
               lobbies, game manager (fake timers), bot, access gate (HTTP), socket integration,
               anti‑cheat, TLS, voice chat and its routes, board geometry; tests/client/dom: every
               client screen in happy-dom with the network faked

@@ -234,7 +234,7 @@ describe('Snakes & Ladders', () => {
   it('watching: no buttons that do anything; a bot that plays for me can be sent away', async () => {
     mount(start(), 9);
     expect(hint()).toContain('👀 Watching');
-    expect(q<HTMLButtonElement>('#roll').disabled).toBe(true);
+    expect(acts()).toEqual([]);
     mount(start({}, (s) => void (s.seats[0].controller = 'takeover')));
     expect(q('#takeback').hidden).toBe(false);
     click('#takeback');

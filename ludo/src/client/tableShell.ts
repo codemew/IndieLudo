@@ -300,7 +300,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     const mine = mineToAct();
     const banner = $(root, '#banner');
     banner.className = `turn-banner b-${actor}${mine ? ' tb-mine' : ''}`;
-    setHtml(banner, gs.finished ? 'Game over' : `<span class="dot"></span><span class="tb-text">${mine ? 'Your turn' : `${esc(nameOf(actor))}'s turn`}</span>`);
+    setHtml(banner, gs.finished ? 'Game over' : `<span class="dot"></span><span class="tb-text">${mine ? 'Your turn' : `${esc(nameOf(actor))}<span class="tb-s">'s turn</span>`}</span>`);
     const key = gs.finished ? 'over' : actor;
     if (banner.dataset.turn !== key) {
       const first = banner.dataset.turn === undefined;

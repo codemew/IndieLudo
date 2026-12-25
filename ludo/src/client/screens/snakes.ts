@@ -224,6 +224,8 @@ function makeSnakes(sh: Shell<PublicSnakes>): TableGame<PublicSnakes, SnakesEven
       const picking = s.turn.phase === 'picking' && sh.me() === color && !s.finished;
       if (!picking) {
         setHtml(marks, '');
+        // Nothing to press for someone who only watches.
+        if (!sh.me()) return setHtml(acts, '');
         setHtml(acts, `<button class="btn btn-primary btn-act" data-act="roll" id="roll"${mine ? '' : ' disabled'}>🎲 Roll${s.rules.pickDie ? ' two dice' : ''}</button>`);
         return;
       }

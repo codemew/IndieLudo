@@ -115,37 +115,56 @@ export function stepsOf(from: number, die: number): number[] {
   });
 }
 
+/** How much two snakes or ladders get in each other's way: whether they cross, and ends that lie on the other one. */
+function inTheWay(one: Jump, two: Jump): number {
+  const [a, b, c, d] = [...one, ...two].map(squareAt);
+  type P = typeof a;
+  const side = (p: P, q: P, x: P) => (q[0] - p[0]) * (x[1] - p[1]) - (q[1] - p[1]) * (x[0] - p[0]);
+  const off = (p: P, q: P, x: P) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const t = Math.max(0, Math.min(1, ((x[0] - p[0]) * dx + (x[1] - p[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x[0] - p[0] - dx * t, x[1] - p[1] - dy * t);
+  };
+  const cross = side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+  return (cross ? 2 : 0) + [off(a, b, c), off(a, b, d), off(c, d, a), off(c, d, b)].filter((x) => x < 0.7).length;
+}
+/** How hard a board is to read. */
+export const tangle = (jumps: readonly Jump[]): number => jumps.reduce((n, j, i) => n + jumps.slice(i + 1).reduce((m, k) => m + inTheWay(j, k), 0), 0);
+
+/** Places tried for each snake and ladder of a new board; the one least in the way of the others is taken. */
+const TRIES = 14;
+
 /**
- * A new board: as many snakes and ladders as the classic one, spread over the rows, no two sharing
- * an end, none on 1 or 100, and always a snake near the top to keep the leader honest.
+ * A new board: eight snakes and eight ladders spread over the rows, laid so that they cross as
+ * little as possible, no two sharing an end, none on 1 or 100, and always a snake near the top to
+ * keep the leader honest.
  */
 export function freshBoard(rng: Rng): { snakes: Jump[]; ladders: Jump[] } {
   const used = new Set<number>([1, LAST_SQUARE]);
-  const take = (lo: number, hi: number): number => {
-    for (let tries = 0; tries < 200; tries++) {
-      const n = rng.int(lo, hi + 1);
-      if (!used.has(n)) {
-        used.add(n);
-        return n;
-      }
-    }
-    for (let n = lo; n <= hi; n++) if (!used.has(n)) return used.add(n), n;
-    return lo;
+  const pick = (lo: number, hi: number): number => {
+    const free = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).filter((n) => !used.has(n));
+    return free[rng.int(0, free.length)];
   };
+  const placed: Jump[] = [];
+  /** A jump from somewhere in one row to somewhere in another (each: its lowest and highest number). */
+  const lay = (from: readonly [number, number], to: readonly [number, number]): Jump => {
+    const options = Array.from({ length: TRIES }, (): Jump => [pick(...from), pick(...to)]);
+    const cost = (j: Jump) => placed.reduce((n, k) => n + inTheWay(j, k), 0);
+    const best = options.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    placed.push(best);
+    used.add(best[0]).add(best[1]);
+    return best;
+  };
+  const row = (r: number): [number, number] => [Math.max(2, r * 10 + 1), Math.min(r * 10 + 10, LAST_SQUARE - 1)];
+  // The long ones first, while there is room; then a few middling and some short ones of each.
   const ladders: Jump[] = [];
   const snakes: Jump[] = [];
-  // A long, a few middling and some short ones of each, low rows to high.
-  const climbs = [5, 2, 1, 3, 2, 1, 2, 4];
-  climbs.forEach((rows, i) => {
-    const foot = Math.min(9 - rows, i);
-    const from = take(foot * 10 + 2, foot * 10 + 10);
-    ladders.push([from, take((foot + rows) * 10 + 1, Math.min((foot + rows) * 10 + 10, 99))]);
-  });
-  const drops = [6, 2, 1, 4, 2, 1, 2, 1];
-  drops.forEach((rows, i) => {
-    const head = Math.max(rows, 9 - i);
-    const from = take(head * 10 + 1, Math.min(head * 10 + 10, 99));
-    snakes.push([from, take(Math.max(2, (head - rows) * 10 + 1), (head - rows) * 10 + 10)]);
+  const climbs = [[0, 5], [7, 2], [1, 2], [2, 1], [3, 3], [4, 2], [5, 1], [6, 2]];
+  const drops = [[9, 6], [8, 2], [7, 1], [6, 4], [5, 2], [4, 1], [3, 2], [2, 1]];
+  climbs.forEach(([foot, up], i) => {
+    ladders.push(lay(row(foot), row(foot + up)));
+    const [head, down] = drops[i];
+    snakes.push(lay(row(head), row(head - down)));
   });
   const byFrom = (a: Jump, b: Jump) => a[0] - b[0];
   return { snakes: snakes.sort(byFrom), ladders: ladders.sort(byFrom) };

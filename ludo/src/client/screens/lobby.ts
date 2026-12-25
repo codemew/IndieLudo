@@ -71,7 +71,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
           <span class="rule-box" aria-hidden="true"></span>
           <span class="rule-text"><b>👑 Golden token</b><small>One token each, picked at random: out of base on any roll, and a capture only sends it back to its start square</small></span>
         </label>
-        ${ruleCheck('portals', '🌀 Portals', 'Three pairs of portals on the track: land on one and come out of the other')}
+        ${ruleCheck('portals', '🌀 Portals', 'Pairs of portals on the track, in other places each game: land on one and come out of the other')}
         <div class="rule-slider" id="move-time-rule">
           <label for="move-time"><b>⏱ Time to move</b><small>After a roll, to pick which token moves (rolling keeps its own time)</small></label>
           <div class="slider-row">

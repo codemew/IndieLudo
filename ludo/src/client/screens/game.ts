@@ -1102,7 +1102,7 @@ export function gameScreen(root: HTMLElement): () => void {
 
     const banner = $(root, '#banner');
     banner.className = `turn-banner b-${seat.color}${isMyTurn() ? ' tb-mine' : ''}`;
-    setHtml(banner, gs.finished ? 'Game over' : `<span class="dot"></span><span class="tb-text">${isMyTurn() ? 'Your turn' : `${esc(seat.username)}'s turn`}</span>`);
+    setHtml(banner, gs.finished ? 'Game over' : `<span class="dot"></span><span class="tb-text">${isMyTurn() ? 'Your turn' : `${esc(seat.username)}<span class="tb-s">'s turn</span>`}</span>`);
     // The turn passed on: the banner pops, so a glance at the top of the screen catches it.
     const turnKey = gs.finished ? 'over' : seat.color;
     if (banner.dataset.turn !== turnKey) {

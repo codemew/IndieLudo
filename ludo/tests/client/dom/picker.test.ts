@@ -15,12 +15,14 @@ vi.mock('../../../src/client/app.js', () => ({ showError: vi.fn(), logout: vi.fn
 let router: typeof import('../../../src/client/router.js');
 let store: typeof import('../../../src/client/store.js');
 let look: typeof import('../../../src/client/look.js');
+let openGameMenu: typeof import('../../../src/client/gameMenu.js').openGameMenu;
 const shown: string[] = [];
 beforeAll(async () => {
   setupDom();
   router = await import('../../../src/client/router.js');
   store = await import('../../../src/client/store.js');
   look = await import('../../../src/client/look.js');
+  ({ openGameMenu } = await import('../../../src/client/gameMenu.js'));
   router.register('home', (await import('../../../src/client/screens/home.js')).homeScreen);
   router.register('lobby', (await import('../../../src/client/screens/lobby.js')).lobbyScreen);
   router.register('results', (await import('../../../src/client/screens/results.js')).resultsScreen);
@@ -130,16 +132,16 @@ describe('choosing a game', () => {
 });
 
 describe('how the boards look', () => {
-  it('a theme and the flat board are chosen in the sheet, told to every board, and remembered', () => {
+  it('a theme and the 2D board are chosen in the sheet, told to every board, and remembered', () => {
     const heard: string[] = [];
     const off = look.onLookChange(() => heard.push(`${look.theme()} ${look.is3d()}`));
     expect([look.theme(), look.is3d()]).toEqual(['classic', true]);
     look.openLookSheet();
     expect(topModal().querySelectorAll('.theme-opt')).toHaveLength(look.THEMES.length);
     click('[data-theme-id=candy]', topModal());
-    click('[data-view=flat]', topModal());
+    click('[data-view="2d"]', topModal());
     expect(topModal().querySelector('[data-theme-id=candy]')!.getAttribute('aria-checked')).toBe('true');
-    expect(topModal().querySelector('[data-view=flat]')!.classList.contains('on')).toBe(true);
+    expect(topModal().querySelector('[data-view="2d"]')!.classList.contains('on')).toBe(true);
     expect(heard).toEqual(['candy true', 'candy false']);
     off();
     look.set3d(true);
@@ -148,6 +150,25 @@ describe('how the boards look', () => {
     localStorage.setItem('ludo.boardTheme', 'nonsense');
     expect(look.theme()).toBe('classic');
     look.setTheme('classic');
+  });
+
+  it('2D or 3D: a switch at hand on the home screen, in the lobby and in the game menu, each showing the same choice', () => {
+    const on = (root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>('.view-switch .on')].map((b) => b.dataset.view);
+    show('home');
+    expect(on()).toEqual(['3d']);
+    click('#panel-lobbies [data-view="2d"]');
+    expect([on(), look.is3d(), document.documentElement.dataset.view]).toEqual([['2d'], false, '2d']);
+    // Remembered: the lobby shows it, for a guest too, who can change it without asking the host.
+    store.update({ user: { id: 2, username: 'bob' }, lobby: lobby() });
+    show('lobby');
+    expect(on()).toEqual(['2d']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.view-switch button')].some((b) => b.disabled)).toBe(false);
+    // The game menu's switch and the one behind it agree.
+    openGameMenu({ game: 'ludo', gameId: 'G', finished: false, seats: [], mine: undefined, surrender: null });
+    expect(on(topModal())).toEqual(['2d']);
+    click('[data-view="3d"]', topModal());
+    expect([on(), look.is3d()]).toEqual([['3d', '3d'], true]);
+    expect(sentOf('lobby:rules')).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 # Ludo
 
-Three realtime multiplayer board games for phones, played in the browser on 3D boards:
+Three realtime multiplayer board games for phones, played in the browser on a 2D or a 3D board, as each player likes:
 
 - **🎲 Ludo**, with 4, 5 or 6 players, Team-up, power ups, golden tokens and portals ([rules](#rules))
 - **🐍 Snakes & Ladders**, with surprise boxes, bumps and a choice of dice ([rules](#snakes--ladders))
@@ -272,10 +272,12 @@ The host chooses the extras:
 
 Tap any square to read its deed, and **🏘️** for everyone's property and the buttons to build, sell and pledge. Bots buy, bid, build, trade and answer your offers.
 
-## The table: 3D boards, themes and reactions
+## The table: 2D or 3D, themes and reactions
 
-- **3D boards:** every board leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. It is all CSS 3D: no graphics library, nothing more to download.
-- **Board look:** ☰ → **🎨 Board look** has five themes (Classic, Wooden, Midnight, Candy, Marble) and a **Flat** view, straight from above, for anyone who finds that easier to read. Both are kept on the phone, for all games; nobody else sees them.
+- **2D or 3D:** every game plays on both. The **⬜ 2D | 🧊 3D** switch is on the home screen, in the lobby and at the top of the ☰ menu during a game, where the board behind it changes at once. It is each phone's own choice, so people at the same table can play one game in 2D and 3D. A phone that hasn't chosen starts in 3D.
+- **The 2D board** is seen from straight above, with round tokens: Ludo's is the board it has always had. Snakes & Ladders and Business have theirs too.
+- **The 3D board** leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. It is all CSS 3D: no graphics library, nothing more to download.
+- **Themes:** ☰ → **🎨 Board themes** has Classic, Wooden, Midnight, Candy and Marble, for 2D and 3D and for all games. The choice stays on the phone; nobody else sees it.
 - **Reactions and throws:** the 😀 button at the top opens eight reactions, which pop out of your player card on every phone, and six things to throw at another player: 🍅 🥚 🩴 💐 ❤️ 🎈. They fly across the table and land on that player's card. People watching can join in too (their name shows). The server passes on four in a row, then one every two seconds.
 - **Less motion:** a phone set to reduce motion gets short, simple movements instead.
 

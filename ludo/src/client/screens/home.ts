@@ -1,6 +1,7 @@
 import { AVATARS, avatarFace, isAvatarId } from '../../shared/avatars.js';
 import { GAME_INFO, type GameKind } from '../../shared/games.js';
 import { gameCards, screenOf } from '../gameArt.js';
+import { viewSwitch } from '../look.js';
 import { MAX_SPECTATORS, type LobbySummary, type OnlineUser, type PublicLobby } from '../../shared/types.js';
 import { humanIds } from '../../shared/lobbyPeople.js';
 import { HistoryPanel } from '../history.js';
@@ -43,7 +44,7 @@ export function homeScreen(root: HTMLElement): () => void {
     <section class="home-body">
       <div id="my-lobby"></div>
       <div role="tabpanel" id="panel-lobbies" aria-labelledby="tab-lobbies">
-        <div class="section-title"><h3>Pick a game</h3></div>
+        <div class="section-title" id="pick-title"><h3>Pick a game</h3></div>
         <div class="game-cards" id="games">${gameCards({})}</div>
         <div class="section-title"><h3>Lobbies</h3><span class="live-dot" title="Live"></span></div>
         <div class="lobby-list" id="lobby-list"></div>
@@ -60,6 +61,7 @@ export function homeScreen(root: HTMLElement): () => void {
       <p class="made-with">Made with <span aria-label="love" role="img">❤️</span>, by Somnath</p>
     </footer>`;
 
+  $(root, '#pick-title').appendChild(viewSwitch('compact'));
   const paintSound = () => ($(root, '#sound').textContent = isMuted() ? '🔇' : '🔊');
   paintSound();
   $(root, '#sound').onclick = () => {

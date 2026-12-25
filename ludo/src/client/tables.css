@@ -1726,6 +1726,26 @@ button.tr-deed.on {
 .ga-board .tower {
   --grow: 1;
 }
+/* This phone plays in 2D: so do the little boards. */
+:root[data-view='2d'] .game-card .ga-board,
+:root[data-view='2d'] .game-card .ga-up,
+:root[data-view='2d'] .game-card .ga-board .box3 {
+  transform-style: flat;
+}
+:root[data-view='2d'] .game-card .ga-board {
+  transform: scale(0.94);
+}
+:root[data-view='2d'] .game-card .ga-up {
+  transform: none;
+}
+:root[data-view='2d'] .game-card .ga-board > svg {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+:root[data-view='2d'] .game-card .ga-board .b3-s,
+:root[data-view='2d'] .game-card .ga-board .b3-e,
+:root[data-view='2d'] .game-card .ga-board .b3-w {
+  display: none;
+}
 .badge-game {
   font-weight: 750;
 }

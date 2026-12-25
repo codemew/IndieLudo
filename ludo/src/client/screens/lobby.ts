@@ -6,6 +6,7 @@ import { DEFAULT_BUSINESS_RULES, DEFAULT_SNAKES_RULES } from '../../shared/table
 import { MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, POWERS, TEAMMATE, type Color, type LobbyMember, type PublicLobby } from '../../shared/types.js';
 import { gameCards, screenOf } from '../gameArt.js';
 import { openHowToPlay } from '../howToPlay.js';
+import { viewSwitch } from '../look.js';
 import { POWER_INFO } from '../powerInfo.js';
 import { showError } from '../app.js';
 import { emit } from '../net.js';
@@ -47,6 +48,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
         <p class="muted center" id="lobby-hint"></p>
         <div class="game-cards" id="game-pick" role="radiogroup" aria-label="Game">${gameCards({ radio: true, small: true })}</div>
         <p class="game-line center"><span class="muted small" id="game-line"></span> <button class="chip" id="how">📖 How to play</button></p>
+        <div class="view-row"><span><b>Your board</b> <small class="muted">Only on this phone</small></span></div>
         <div class="mode-switch" id="mode" data-for="ludo" role="radiogroup" aria-label="Game mode">
           <button class="mode-opt" data-teams="0" role="radio">🎲 Classic</button>
           <button class="mode-opt" data-teams="1" role="radio">🤝 Team-up</button>
@@ -144,6 +146,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
   };
   // Which game, and the other games' own rules.
   root.querySelectorAll<HTMLButtonElement>('#game-pick .game-card').forEach((b) => (b.onclick = () => void act('lobby:game', { game: b.dataset.game })));
+  $(root, '.view-row').appendChild(viewSwitch('compact'));
   $(root, '#how').onclick = () => openHowToPlay(state.lobby?.game ?? 'ludo');
   const checks = [...root.querySelectorAll<HTMLInputElement>('input[data-rule]')];
   for (const c of checks) c.onchange = () => void act('lobby:rules', { [c.dataset.rule!]: c.checked });

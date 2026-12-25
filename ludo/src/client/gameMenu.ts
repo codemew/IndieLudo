@@ -4,7 +4,7 @@ import { showError } from './app.js';
 import { canFullscreen, enterFullscreen, isFullscreen } from './fullscreen.js';
 import { openHowToPlay } from './howToPlay.js';
 import { markLeaving } from './leaving.js';
-import { openLookSheet } from './look.js';
+import { openLookSheet, viewSwitch } from './look.js';
 import { emit } from './net.js';
 import { go } from './router.js';
 import { state, update } from './store.js';
@@ -58,6 +58,7 @@ const leaveLobby = async () => {
 /** The menu of a running game, whichever game it is. */
 export function openGameMenu(v: MenuView): void {
   const body = el(`<div class="menu-list"></div>`);
+  body.appendChild(viewSwitch());
   const m = modal({ title: 'Game menu', body, actions: [{ label: 'Close' }] });
   const item = (label: string, fn: () => void) => {
     const b = el<HTMLButtonElement>(`<button class="menu-item">${label}</button>`);
@@ -69,7 +70,7 @@ export function openGameMenu(v: MenuView): void {
   };
   if (state.lobby) voiceMenu(body, m.close);
   if (canFullscreen() && !isFullscreen()) item('⛶ Fullscreen', () => void enterFullscreen());
-  item('🎨 Board look: 3D and themes', () => openLookSheet());
+  item('🎨 Board themes', () => openLookSheet());
   item('📖 How to play', () => openHowToPlay(v.game));
   item('🏠 Back to home (game keeps running)', () => go('home'));
   // The host can ask everyone playing to abandon the game.

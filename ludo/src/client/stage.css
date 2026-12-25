@@ -428,6 +428,36 @@
   flex-direction: column;
   gap: 12px;
 }
+/* The 2D / 3D switch: small, beside a heading. */
+.view-switch.compact {
+  margin: 0 0 0 auto;
+  width: auto;
+  flex: none;
+}
+.view-switch.compact .mode-opt {
+  min-height: 38px;
+  padding: 6px 13px;
+  font-size: 14px;
+}
+.menu-list > .view-switch {
+  width: 100%;
+  margin: 0 0 6px;
+}
+.menu-list > .view-switch .mode-opt {
+  flex: 1;
+}
+.view-row small {
+  display: block;
+}
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.view-row b {
+  font-size: 15px;
+}
 .look-note {
   margin: 0;
   font-size: 14px;
@@ -465,6 +495,10 @@
   border: 3px solid var(--slab-lit);
   box-shadow: 0 6px 0 var(--slab-side), 0 12px 14px rgba(0, 0, 0, 0.35);
   transform: perspective(240px) rotateX(28deg);
+}
+:root[data-view='2d'] .theme-chip {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transform: none;
 }
 .theme-chip i {
   border-radius: 4px;

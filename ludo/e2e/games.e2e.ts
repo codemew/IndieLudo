@@ -133,13 +133,13 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
     expect(Math.abs((await mid(alice, '.emote-splat')).y - card.y)).toBeLessThan(40);
   });
 
-  it('the look: a theme and the flat board change it at once, and are remembered', async () => {
+  it('the look: a theme and the 2D board change it at once, and are remembered; the other phone stays in 3D', async () => {
     await tap(alice, '#menu');
     await alice.waitForSelector('.menu-item');
-    await alice.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.innerText.includes('Board look'))!.click());
+    await alice.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.innerText.includes('Board themes'))!.click());
     await tap(alice, '[data-theme-id=midnight]');
-    await tap(alice, '[data-view=flat]');
-    const look = () => alice.evaluate(() => ({ night: document.querySelector('[data-look=midnight] .board') !== null || document.querySelector('.board-wrap[data-look=midnight], .screen-table[data-look=midnight]') !== null, flat: document.querySelector('.wrap-3d') === null }));
+    await tap(alice, '.look-sheet [data-view="2d"]');
+    const look = () => alice.evaluate(() => ({ night: document.querySelector('[data-look=midnight] .board') !== null || document.querySelector('.board-wrap[data-look=midnight], .screen-table[data-look=midnight]') !== null, flat: document.querySelector('.is-flat') !== null && document.querySelector('.wrap-3d') === null }));
     expect(await look()).toEqual({ night: true, flat: true });
     await alice.reload({ waitUntil: 'networkidle0' });
     await tap(alice, '#play').catch(() => {});
@@ -148,6 +148,15 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
     expect(await look()).toEqual({ night: true, flat: true });
     expect(await fits(alice)).toEqual({ inside: true, scroll: false });
     await shot(alice, 'snakes-flat');
+    expect(await bob.$('.is-3d')).not.toBeNull();
+    // And back, straight from the game menu.
+    await tap(alice, '#menu');
+    await tap(alice, '.menu-list [data-view="3d"]');
+    expect((await look()).flat).toBe(false);
+    await tap(alice, '.menu-list [data-view="2d"]');
+    expect((await look()).flat).toBe(true);
+    await tap(alice, '.menu-list [data-view="3d"]');
+    await tap(alice, '.modal-actions .btn');
     await drop();
   });
 

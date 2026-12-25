@@ -1,6 +1,7 @@
 import type { Ack } from '../shared/protocol.js';
 import type { GameKind, SeatedState } from '../shared/games.js';
 import { RuleError } from '../shared/rules.js';
+import { themeOf, type ThemeId } from '../shared/themes.js';
 import type { Seat } from '../shared/types.js';
 import type { DB } from './db.js';
 import type { Lobby } from './lobbies.js';
@@ -71,8 +72,9 @@ export abstract class SeatedGames<S extends SeatedState, E> {
     }));
   }
 
-  /** A game that just started. */
-  protected open(state: S): S {
+  /** A game that just started, on the board its lobby has next. */
+  protected open(state: S, lobby: Lobby): S {
+    state.theme = themeOf(lobby).id;
     if (state.seats.every((s) => s.controller === 'bot')) state.botBattle = true;
     const game: LiveGame<S, E> = { state, graceTimers: new Map(), seen: new Set(), lastEvents: [] };
     this.games.set(state.id, game);
@@ -126,6 +128,15 @@ export abstract class SeatedGames<S extends SeatedState, E> {
       this.touch(game);
     }
     return { ok: true };
+  }
+
+  /** Another theme for everyone at this board. Like presence it bumps no version, so it gets in nobody's way. */
+  setTheme(gameId: string, theme: ThemeId): S | undefined {
+    const game = this.games.get(gameId);
+    if (!game || game.state.finished) return undefined;
+    game.state.theme = theme;
+    this.persist(game);
+    return game.state;
   }
 
   setConnected(userId: number, connected: boolean): void {

@@ -63,7 +63,7 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
 
   create(lobby: Lobby): TableState {
     const opts = { id: crypto.randomUUID(), lobbyId: lobby.id, seats: SeatedGames.seatsOf(lobby), rng: this.rng };
-    return this.open(lobby.game === 'business' ? createBusiness({ ...opts, rules: businessRulesOf(lobby) }) : createSnakes({ ...opts, rules: snakesRulesOf(lobby) }));
+    return this.open(lobby.game === 'business' ? createBusiness({ ...opts, rules: businessRulesOf(lobby) }) : createSnakes({ ...opts, rules: snakesRulesOf(lobby) }), lobby);
   }
 
   /** Validation order as for Ludo: duplicate action → seat ownership → version → the rules. */

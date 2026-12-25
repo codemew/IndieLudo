@@ -220,7 +220,7 @@ describe('after a game and idle cleanup', () => {
 
 describe('random colours', () => {
   it('the host and joiners get a random free colour, never one that is taken', () => {
-    const picks = [2, 0, 1]; // indexes into whatever colours are still free
+    const picks = [2, 0, 0, 1]; // indexes into whatever colours are still free (the second draw is the lobby's first board theme)
     const lm2 = new LobbyManager({ db, lobbyCreatePassword: 'secret', maxLobbies: 9, lobbyIdleCloseSec: 600, randomInt: (_min, max) => Math.min(picks.shift() ?? 0, max - 1) });
     const l = lm2.create(alice, { createPassword: 'secret', name: 'Room', password: 'pw' });
     lm2.join(bob, l.id, 'pw');

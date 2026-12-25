@@ -1,9 +1,11 @@
 import type { Emote, GameUpdate, Hello, RollUpdate, TableUpdate } from '../shared/protocol.js';
 import { applyRollUpdate } from '../shared/rollUpdate.js';
 import type { PublicTable } from '../shared/tables.js';
+import { themeOf } from '../shared/themes.js';
 import type { AbandonVoteEnd, PublicGameState, PublicLobby } from '../shared/types.js';
 import { ApiError, api } from './api.js';
 import { noteServerTime } from './clock.js';
+import { setTheme } from './look.js';
 import { connect, disconnect, emit, isConnected } from './net.js';
 import { currentScreen, go } from './router.js';
 import { state, subscribe, update } from './store.js';
@@ -108,6 +110,7 @@ function connectSocket(token: string): void {
       s.on('game:roll', (u) => onRollUpdate(u));
       s.on('table:state', (u) => onTableUpdate(u));
       s.on('game:emote', (e) => emoteHandler?.(e));
+      s.on('game:theme', (e) => onTheme(e));
       s.on('game:forced', (u) => update({ forcedRoll: u.value ? { gameId: u.gameId, value: u.value } : null }));
       s.on('game:abandonVote', (v) => update({ abandonVote: v }));
       s.on('game:abandonVoteEnd', (e) => onVoteEnd(e));
@@ -224,6 +227,7 @@ function onLobbyState(l: PublicLobby | null): void {
 function onGameUpdate(u: GameUpdate): void {
   // Every caller passes a state that has just arrived, so its timestamp is the server's clock now.
   noteServerTime(u.state.serverNow);
+  setTheme(u.state.theme);
   storage.set(KEYS.lastGame, u.state.id);
   if (gameHandler && state.game?.id === u.state.id) {
     gameHandler(u);
@@ -245,6 +249,7 @@ function onGameUpdate(u: GameUpdate): void {
 /** Snakes & Ladders and Business: the same, on their own screens. */
 function onTableUpdate(u: TableUpdate): void {
   noteServerTime(u.state.serverNow);
+  setTheme(u.state.theme);
   storage.set(KEYS.lastTable, u.state.id);
   if (tableHandler && state.table?.id === u.state.id) return tableHandler(u);
   const isNew = state.table?.id !== u.state.id;
@@ -254,6 +259,13 @@ function onTableUpdate(u: TableUpdate): void {
   if (u.state.finished) {
     if (screen !== 'results' && screen !== 'admin') go('results');
   } else if (isNew || screen === 'lobby') go(u.state.kind);
+}
+
+/** An admin gave the board another theme: it changes for everyone, wherever the game's animations are. */
+function onTheme(e: { gameId: string; theme: string }): void {
+  if (![state.game?.id, state.table?.id].includes(e.gameId) || !setTheme(e.theme) || !inGame()) return;
+  const t = themeOf(e);
+  toast(`🎨 New board for everyone: ${t.icon} ${t.name}`, 'info', 2500);
 }
 
 /** Someone else rolled. Off the game screen there's nothing to animate: just keep the state current. */

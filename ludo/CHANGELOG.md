@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.0
+
+### Changed
+- **2D or 3D is a button in the game.** Each player, and anyone watching, has a **2D** / **3D** button in the top bar during a game. It changes the view on their own phone only, at once, and the phone remembers it. The switches on the home screen, in the lobby and in the ☰ menu are gone: it is a view, not a setting of the game.
+- **The board's theme is the same for everyone.** It used to be each phone's own choice. Now it belongs to the game: every next game in a lobby gets another of the five by itself, all of them coming round before one is seen again.
+- **Only an admin changes it during a game**, for everyone at once: ☰ → 🎨 Board theme for everyone. The server refuses it from anyone else, the host included. `game:theme {gameId, theme}`; it doesn't change the game's version, so a move being made at that moment still counts.
+
 ## 5.0.0
 
 ### Added

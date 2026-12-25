@@ -3,6 +3,7 @@ import type { NetStats } from './net.js';
 import type { EmoteId } from './emotes.js';
 import type { GameKind } from './games.js';
 import type { PublicTable, TableEvent } from './tables.js';
+import type { ThemeId } from './themes.js';
 import type { AbandonVote, AbandonVoteEnd, Color, GameEvent, LobbySummary, OnlineUser, PublicGameState, PublicLobby, SwapEnd, SwapRequest, Turn, VoiceSlot, VoiceState } from './types.js';
 import { ALL_COLORS, MAX_VOICE_PEERS } from './types.js';
 
@@ -116,6 +117,8 @@ export interface ClientToServer {
   'game:move': (p: MoveIntent, ack: (r: Ack) => void) => void;
   /** Admins only (a test aid): the next roll of my seat comes up `value` (1 to 6; 0 = back to chance). */
   'game:force': (p: { gameId: string; value: number }, ack: (r: Ack) => void) => void;
+  /** Admins only: another theme for a running game's board, for everyone in it. */
+  'game:theme': (p: { gameId: string; theme: string }, ack: (r: Ack) => void) => void;
   'game:resume': (p: { gameId: string }, ack: (r: Ack<PublicGameState>) => void) => void;
   'game:takeback': (p: { gameId: string }, ack: (r: Ack) => void) => void;
   /** Give up: you're out (ranked below everyone still playing) and watch the rest. */
@@ -285,6 +288,8 @@ export interface ServerToClient {
   'game:roll': (u: RollUpdate) => void;
   'table:state': (u: TableUpdate) => void;
   'game:emote': (e: Emote) => void;
+  /** An admin changed the board's theme. */
+  'game:theme': (p: { gameId: string; theme: ThemeId }) => void;
   /** To an admin's own phone only: the forced roll that was set (or is used up: null). */
   'game:forced': (u: { gameId: string; value: number | null }) => void;
   'session:revoked': () => void;
@@ -371,6 +376,7 @@ export const SCHEMAS = {
   },
   gameRef: { gameId: { type: 'string', max: 64 } },
   gameForce: { gameId: { type: 'string', max: 64 }, value: { type: 'int', min: 0, max: 6 } },
+  gameTheme: { gameId: { type: 'string', max: 64 }, theme: { type: 'string', max: 16 } },
   surrender: { gameId: { type: 'string', max: 64 }, actionId: { type: 'string', min: 8, max: 64 } },
   respawn: { gameId: { type: 'string', max: 64 }, actionId: { type: 'string', min: 8, max: 64 }, tokens: { type: 'int', min: 1, max: 15 } },
   lobbyMode: { teams: { type: 'bool' } },

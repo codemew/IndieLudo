@@ -7,6 +7,7 @@ import { ROUND_CHOICES, type BusinessRules } from '../shared/business.js';
 import type { LobbyRules } from '../shared/protocol.js';
 import type { SnakesRules } from '../shared/snakes.js';
 import { DEFAULT_BUSINESS_RULES, DEFAULT_SNAKES_RULES } from '../shared/tables.js';
+import { THEMES, themeAfter, type ThemeId } from '../shared/themes.js';
 import type { DB } from './db.js';
 import { AppError } from './errors.js';
 
@@ -42,6 +43,8 @@ export interface Lobby {
   game?: GameKind;
   snakes?: SnakesRules;
   business?: BusinessRules;
+  /** The theme of the board being played on, or of the next one while waiting: every game gets another. */
+  theme?: ThemeId;
 }
 
 export const gameOf = (l: Pick<Lobby, 'game'>): GameKind => l.game ?? 'ludo';
@@ -248,6 +251,8 @@ export class LobbyManager {
       createdAt: this.now(),
       allOfflineSince: null,
       ...(input.game && { game: input.game as GameKind }),
+      // The first game's board: any of them. finishGame moves on to the next.
+      theme: THEMES[this.random(0, THEMES.length)].id,
     };
     this.lobbies.set(lobby.id, lobby);
     this.byUser.set(user.id, lobby.id);
@@ -594,6 +599,7 @@ export class LobbyManager {
     for (const m of lobby.members) m.ready = m.isBot;
     lobby.status = 'waiting';
     lobby.gameId = null;
+    lobby.theme = themeAfter(lobby.theme);
     const humans = humanIds(lobby);
     if (humans.length === 0) {
       this.close(lobby);
@@ -601,6 +607,14 @@ export class LobbyManager {
     }
     if (!humans.includes(lobby.hostId)) lobby.hostId = humans[0];
     this.changed(lobby);
+  }
+
+  /** An admin gave the running game another theme: the game after it goes on from there. */
+  setTheme(lobbyId: string, theme: ThemeId): void {
+    const lobby = this.lobbies.get(lobbyId);
+    if (!lobby) return;
+    lobby.theme = theme;
+    this.save(lobby);
   }
 
   setConnected(userId: number, connected: boolean): void {
@@ -675,10 +689,14 @@ export class LobbyManager {
   }
 
   private changed(lobby: Lobby): void {
+    this.save(lobby);
+    this.opts.onChange?.(lobby.id, lobby);
+  }
+
+  private save(lobby: Lobby): void {
     this.opts.db
       .prepare('INSERT INTO lobbies (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
       .run(lobby.id, JSON.stringify(lobby));
-    this.opts.onChange?.(lobby.id, lobby);
   }
 
   /** A random colour nobody in the lobby has: the host isn't always red, nor joiners green. */
@@ -689,7 +707,12 @@ export class LobbyManager {
   }
 
   private randomColor(options: readonly Color[]): Color {
-    return options[(this.opts.randomInt ?? crypto.randomInt)(0, options.length)];
+    return options[this.random(0, options.length)];
+  }
+
+  /** From `min` (included) to `max` (excluded). */
+  private random(min: number, max: number): number {
+    return (this.opts.randomInt ?? crypto.randomInt)(min, max);
   }
 
   private memberOf(userId: number): { lobby: Lobby; member: LobbyMember } {

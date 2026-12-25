@@ -105,6 +105,8 @@ export class Stage {
   private fit: Fit = { width: 0, height: 0, scale: 1, shift: 0, distance: 1 };
   private tilt: number;
   private yaw = 0;
+  /** How it is drawn now; null before the first time. */
+  private shown3d: boolean | null = null;
   private lean: number;
   private spring: number | null = null;
   private off: (() => void)[] = [];
@@ -141,7 +143,13 @@ export class Stage {
 
   private paintLook(): void {
     const screen = this.o.wrap.closest<HTMLElement>('.screen');
+    const before = screen?.dataset.look;
     if (screen) screen.dataset.look = theme();
+    // Another theme in the middle of a game: the new colours come out of a flash of light.
+    if (before && before !== theme() && !reducedMotion()) this.cam.animate([{ filter: 'brightness(2.2) saturate(0.2)' }, { filter: 'brightness(1) saturate(1)' }], { duration: 700, easing: 'ease-out' });
+    if (this.shown3d === is3d()) return;
+    const swing = this.shown3d === false;
+    this.shown3d = is3d();
     this.board.classList.toggle('is-3d', is3d());
     this.board.classList.toggle('is-flat', !is3d());
     this.o.wrap.classList.toggle('wrap-3d', is3d());
@@ -149,6 +157,11 @@ export class Stage {
     this.lean = this.tilt;
     this.yaw = 0;
     this.layout();
+    // From 2D the board swings up out of the screen.
+    if (swing) {
+      this.lean = 0;
+      this.springBack();
+    }
   }
 
   layout(): void {

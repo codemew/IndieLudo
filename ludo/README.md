@@ -141,6 +141,7 @@ npm run typecheck
    - **Passwords** tab: set a new lobby creation password (it replaces the one in `config.json` until you choose **Use the password from config.json again**; it is stored hashed), and see the **remembered hosts**, the accounts that create lobbies without it, with **Forget** for each. A new creation password forgets them all.
    - revoke sessions and devices
    - show the access code or make a new one
+   - **Board theme:** an admin in a game, playing or watching, can change its board for everyone; see [The table](#the-table-2d-or-3d-themes-and-reactions).
    - **Next roll (a test aid):** an admin who is playing has **🎲 Next roll** in the ☰ game menu, with *Normal* and 1 to 6. Pick one and the next roll of their own seat is exactly that, not from the random source. It is used once (the menu goes back to *Normal* by itself, and a dot on ☰ shows while one is set), and it is also used if their turn is played for them after a timeout. It is for testing on your own devices: the item is not in anyone else's menu (a host who isn't an admin included), the server refuses the request from anyone who isn't an admin (and logs it), and no other player, bot or spectator is told: the roll looks like any other, only the admin's own phone hears that it was used. The rolls still count in that game's stats (so *Dice luck* for the admin reflects them).
 
 ## Rules
@@ -274,10 +275,10 @@ Tap any square to read its deed, and **🏘️** for everyone's property and the
 
 ## The table: 2D or 3D, themes and reactions
 
-- **2D or 3D:** every game plays on both. The **⬜ 2D | 🧊 3D** switch is on the home screen, in the lobby and at the top of the ☰ menu during a game, where the board behind it changes at once. It is each phone's own choice, so people at the same table can play one game in 2D and 3D. A phone that hasn't chosen starts in 3D.
+- **2D or 3D:** every game plays on both, and it is only a way of looking at it: during a game each player (and anyone watching) has a **2D** / **3D** button in the top bar, for their own phone. The board changes at once, nobody else notices, and people at the same table can play one game in 2D and 3D. The phone keeps the choice; one that hasn't chosen shows 3D.
 - **The 2D board** is seen from straight above, with round tokens: Ludo's is the board it has always had. Snakes & Ladders and Business have theirs too.
 - **The 3D board** leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. It is all CSS 3D: no graphics library, nothing more to download.
-- **Themes:** ☰ → **🎨 Board themes** has Classic, Wooden, Midnight, Candy and Marble, for 2D and 3D and for all games. The choice stays on the phone; nobody else sees it.
+- **Themes:** Classic, Wooden, Midnight, Candy and Marble, in 2D and 3D. The theme belongs to the game, so everyone sees the same one. The server picks it: a new lobby starts with any of the five, and every next game in it gets the next one, so all five come round before one is seen again. While a game is on, only an **admin** (logged in with the admin password, playing or watching) can change it, for everyone at once: ☰ → **🎨 Board theme for everyone**. The game after that goes on from there.
 - **Reactions and throws:** the 😀 button at the top opens eight reactions, which pop out of your player card on every phone, and six things to throw at another player: 🍅 🥚 🩴 💐 ❤️ 🎈. They fly across the table and land on that player's card. People watching can join in too (their name shows). The server passes on four in a row, then one every two seconds.
 - **Less motion:** a phone set to reduce motion gets short, simple movements instead.
 
@@ -566,13 +567,13 @@ Environment variables override the file. The available ones are `LUDO_CONFIG`, `
 ```
 src/shared/   the rules of each game as pure functions: Ludo (rules.ts, board.ts, portals.ts, powers.ts),
               Snakes & Ladders (snakes.ts), Business (business.ts; its board and cards in businessBoard.ts);
-              what the games share (games.ts, tables.ts); slim roll updates, awards, voice route
+              what the games share (games.ts, tables.ts, themes.ts); slim roll updates, awards, voice route
               ranking (ice.ts), socket protocol and schemas (used by server and client)
 src/server/   express + socket.io, config, sqlite, access gate, sessions, lobbies, TLS; seats, timers and
               takeovers of any game (seatedGames.ts), Ludo (gameManager.ts, bot.ts), the other two
               (tableGames.ts, tableBots.ts)
 src/client/   vanilla TS screens, WebAudio sounds, WebRTC voice chat (voice.ts); the 3D stage every board
-              stands on (board/stage.ts), themes (look.ts), the screen the table games share
+              stands on (board/stage.ts), 2D or 3D (look.ts), the screen the table games share
               (tableShell.ts), reactions (emoteUi.ts), SVG boards, WAAPI animations, CSS 3D dice and boxes
 tests/        Vitest: the rules of all three games (and a rules matrix), wildcard entry, Team-up, dice, users and sessions,
               lobbies, game manager (fake timers), bot, access gate (HTTP), socket integration,

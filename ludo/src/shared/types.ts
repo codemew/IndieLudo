@@ -2,6 +2,7 @@ import type { BoardSize } from './board.js';
 import type { BusinessRules } from './business.js';
 import type { GameKind, TableKind } from './games.js';
 import type { SnakesRules } from './snakes.js';
+import type { ThemeId } from './themes.js';
 
 export type Color = 'red' | 'green' | 'yellow' | 'blue' | 'purple' | 'orange';
 
@@ -149,6 +150,8 @@ export interface GameState {
   golden?: Partial<Record<Color, number>>;
   /** Portals (an optional rule): pairs of joined track squares, as absolute indexes. See portals.ts. */
   portals?: [number, number][];
+  /** The board's colours, for everyone (themes.ts). */
+  theme?: ThemeId;
   /** Seconds to pick a token after rolling, set by the host (absent: the server's own setting). */
   moveSeconds?: number;
 }

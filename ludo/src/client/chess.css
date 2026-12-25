@@ -656,8 +656,10 @@
   min-height: 46px;
 }
 .ct-foot .btn {
-  flex: 1;
-  padding: 11px 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 11px 8px;
+  white-space: nowrap;
 }
 .ct-foot .btn small {
   color: var(--muted);
@@ -1480,4 +1482,15 @@
   .game-card.small b {
     font-size: 16px;
   }
+}
+
+/* The sheet before a game is taller than a small phone: its buttons stay in view while the rest scrolls. */
+.modal:has(.start-sheet) .modal-actions {
+  position: sticky;
+  /* Down over the sheet's own padding, so nothing shows below them. */
+  bottom: calc(-16px - var(--sab));
+  z-index: 3;
+  padding: 12px 0 calc(16px + var(--sab));
+  margin-bottom: calc(-16px - var(--sab));
+  background: linear-gradient(transparent, var(--bg-2) 12px);
 }

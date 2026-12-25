@@ -1,5 +1,6 @@
 import type { NetStats } from '../shared/net.js';
 import type { PublicTable } from '../shared/tables.js';
+import type { SchoolHome, TrainingView } from '../shared/chess/school.js';
 import type { AbandonVote, Color, LobbySummary, OnlineUser, PublicGameState, PublicLobby, VoiceState } from '../shared/types.js';
 
 export interface AppState {
@@ -21,6 +22,9 @@ export interface AppState {
   game: PublicGameState | null;
   /** The same for Snakes & Ladders and Business. */
   table: PublicTable | null;
+  /** The chess school: its front page as last seen, and my game against the computer. */
+  school: SchoolHome | null;
+  training: TrainingView | null;
   /** Voice channel of the current game (who is in it, muted, quality). */
   voice: VoiceState | null;
   /** Ping and signal bars of the current lobby's players, refreshed every few seconds. */
@@ -42,6 +46,8 @@ export const state: AppState = {
   lobby: null,
   game: null,
   table: null,
+  school: null,
+  training: null,
   voice: null,
   net: null,
   swapOut: null,

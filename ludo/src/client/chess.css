@@ -1,0 +1,1496 @@
+/* Chess: the board and its men (client/chess/), and the screens of the chess school. The board
+   stands on the same table as every other one (stage.css), and takes the game's theme. */
+
+/* ---------- the board ---------- */
+
+.screen,
+.theme-opt {
+  --sq-l: #f3e3c3;
+  --sq-d: #b98a5b;
+  --sq-line: rgba(70, 40, 10, 0.35);
+}
+[data-look='wood'] {
+  --sq-l: #e9c990;
+  --sq-d: #8f5a2c;
+}
+[data-look='midnight'] {
+  --sq-l: #8f9be0;
+  --sq-d: #2b356f;
+  --sq-line: rgba(10, 12, 50, 0.6);
+}
+[data-look='candy'] {
+  --sq-l: #fff0f7;
+  --sq-d: #f08fbd;
+}
+[data-look='marble'] {
+  --sq-l: #f7f8fa;
+  --sq-d: #97a3b5;
+}
+.sq-l {
+  fill: var(--sq-l);
+}
+.sq-d {
+  fill: var(--sq-d);
+}
+.chess-svg {
+  shape-rendering: crispEdges;
+}
+.is-3d .chess-svg {
+  border-radius: calc(var(--cell-px) * 0.08);
+}
+.chess-coords,
+.chess-marks,
+.chess-squares,
+.chess-arrows {
+  position: absolute;
+  inset: 0;
+}
+.chess-coords,
+.chess-marks,
+.chess-arrows {
+  pointer-events: none;
+}
+.chess-coords i {
+  position: absolute;
+  font-style: normal;
+  font-weight: 800;
+  font-size: calc(var(--cell-px) * 0.2);
+  line-height: 1;
+}
+.chess-coords .cf {
+  left: calc(12.5% * (var(--i) + 1) - var(--cell-px) * 0.2);
+  bottom: calc(var(--cell-px) * 0.05);
+}
+.chess-coords .cr {
+  left: calc(var(--cell-px) * 0.06);
+  top: calc(12.5% * var(--i) + var(--cell-px) * 0.06);
+}
+/* On a dark square light letters, and the other way round. a1 is dark, whichever side looks. */
+.chess-coords .cf:nth-child(odd),
+.chess-coords .cr:nth-child(even) {
+  color: var(--sq-l);
+}
+.chess-coords .cf:nth-child(even),
+.chess-coords .cr:nth-child(odd) {
+  color: var(--sq-d);
+}
+.chess-squares {
+  display: grid;
+  grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+}
+.csq {
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.csq:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.my-move .csq.can,
+.my-move .cman {
+  cursor: pointer;
+}
+
+/* ---------- squares that say something ---------- */
+
+.cmark {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+}
+.cm-last {
+  background: rgba(255, 214, 10, 0.42);
+}
+.cm-picked {
+  background: rgba(64, 196, 120, 0.62);
+}
+.cm-check {
+  background: radial-gradient(circle, rgba(255, 30, 30, 0.95) 0, rgba(230, 0, 0, 0.75) 45%, rgba(230, 0, 0, 0) 78%);
+}
+.cm-go::after,
+.cm-hit::after {
+  content: '';
+  position: absolute;
+  inset: 35%;
+  border-radius: 50%;
+  background: rgba(20, 110, 60, 0.62);
+  box-shadow: 0 0 0 calc(var(--cell-px) * 0.03) rgba(255, 255, 255, 0.35);
+}
+.cm-hit::after {
+  inset: 5%;
+  background: none;
+  border: calc(var(--cell-px) * 0.09) solid rgba(214, 40, 40, 0.8);
+  box-shadow: none;
+}
+.cm-good::after,
+.cm-bad::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: calc(var(--cell-px) * 0.18);
+  border: calc(var(--cell-px) * 0.075) solid #22a55b;
+  background: rgba(34, 165, 91, 0.25);
+  animation: cm-pulse 1.4s ease-in-out infinite;
+}
+.cm-bad::after {
+  border-color: #e23b3b;
+  background: rgba(226, 59, 59, 0.25);
+}
+@keyframes cm-pulse {
+  50% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+}
+.carrow {
+  fill: #22a55b;
+  fill-opacity: 0.86;
+  stroke: #fff;
+  stroke-opacity: 0.6;
+  stroke-width: 0.03;
+  animation: carrow-in 0.35s ease-out;
+}
+.ca-bad {
+  fill: #e23b3b;
+}
+@keyframes carrow-in {
+  from {
+    opacity: 0;
+  }
+}
+.is-3d .chess-marks {
+  transform: translateZ(0.3px);
+}
+.is-3d .chess-squares {
+  transform: translateZ(0.5px);
+}
+.is-3d .chess-arrows {
+  transform: translateZ(0.7px);
+}
+
+/* ---------- the men ---------- */
+
+.cp-body,
+.cp-gem,
+.cp-cross {
+  fill: var(--wood);
+  stroke: var(--edge);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+.cp-shine {
+  fill: url(#cp-shine);
+  opacity: 0.5;
+}
+.cp-line {
+  fill: none;
+  stroke: var(--carve);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.cp-cut {
+  stroke: var(--carve);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.cp-eye {
+  fill: var(--carve);
+}
+.side-w {
+  --wood: url(#cp-white);
+  --edge: #5f421b;
+  --carve: #6b4a1f;
+}
+.side-b {
+  --wood: url(#cp-black);
+  --edge: #0b0807;
+  --carve: #d3bda5;
+}
+.chessman {
+  display: block;
+  overflow: visible;
+}
+.chess-men {
+  pointer-events: none;
+}
+.cman {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  will-change: transform;
+}
+.cman.dragged {
+  transition: transform 0.09s ease-out;
+}
+.cman-stand,
+.cman-shadow {
+  position: absolute;
+  display: block;
+}
+/* Flat: the figure lies on its square, a little stouter so it reads at a glance. */
+.cman-stand {
+  inset: 0;
+}
+.cman-shadow {
+  inset: 72% 14% 4%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.32), transparent);
+}
+.is-flat .cman .chessman {
+  position: absolute;
+  left: 7%;
+  bottom: 5%;
+  width: 86%;
+  height: calc(46% + var(--tall) * 25%);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+/* The tall ones get broader, so all of them fill their squares. */
+.is-flat .man-k,
+.is-flat .man-q {
+  transform: scaleX(1.42);
+}
+.is-flat .man-b {
+  transform: scaleX(1.3);
+}
+.is-flat .man-n,
+.is-flat .man-r {
+  transform: scaleX(1.12);
+}
+.is-3d .chess-men,
+.is-3d .cman {
+  transform-style: preserve-3d;
+}
+.is-3d .chess-men {
+  transform: translateZ(1px);
+}
+/* Standing: hinged at the middle of the square and turned to face you, whichever way the board leans.
+   The box holds the whole figure (Chrome cuts off what sticks out of something tilted). */
+.is-3d .cman-stand {
+  inset: -118% -6% 20%;
+  transform-origin: 50% 100%;
+  transform: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1));
+}
+.is-3d .cman .chessman {
+  position: absolute;
+  bottom: 0;
+  left: 14%;
+  width: 72%;
+  height: auto;
+}
+.is-3d .cman-shadow {
+  inset: 34% -34% 6% 12%;
+  background: radial-gradient(closest-side, rgba(10, 6, 0, 0.5), transparent);
+}
+/* A finger means the figure it touches, not the square that figure hides. */
+.is-3d .cman .chessman use {
+  pointer-events: visiblePainted;
+}
+.cman.picked .cman-stand {
+  animation: cman-up 0.9s ease-in-out infinite alternate;
+}
+@keyframes cman-up {
+  from {
+    translate: 0 -3%;
+  }
+  to {
+    translate: 0 -10%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cman.picked .cman-stand,
+  .cm-good::after,
+  .cm-bad::after {
+    animation: none;
+  }
+}
+.board-hud .promo {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+.promo button {
+  display: grid;
+  place-items: end center;
+  width: 58px;
+  height: 78px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: linear-gradient(var(--sq-l), var(--sq-d));
+}
+.promo .chessman {
+  height: 100%;
+  width: auto;
+}
+
+/* White and Black as seats, cards and rows, wherever a player's colour shows. */
+.s-white,
+.b-white,
+.p-white,
+.n-white,
+.t-white {
+  --c: #e9dcc3;
+}
+.s-black,
+.b-black,
+.p-black,
+.n-black,
+.t-black {
+  --c: #57483d;
+}
+.seat.s-white .seat-token,
+.p-white .pchip-dot {
+  color: #3b2c18;
+}
+.aw-who.n-white,
+.aw-who.n-black {
+  color: var(--text);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) :is(.s-white, .b-white, .p-white) {
+    --c: #c9ab78;
+  }
+}
+/* The clock on a player's card in a game between two people. */
+.pchip-sub .ck {
+  display: inline-block;
+  min-width: 3.4em;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.pchip-sub .ck-low {
+  color: #fff;
+  background: var(--danger);
+  border-radius: 7px;
+  padding: 0 6px;
+}
+.screen-chess .pchip .pchip-timer {
+  display: none;
+}
+.offer-text {
+  font-weight: 700;
+}
+.clock-switch,
+.level-switch {
+  flex-wrap: nowrap;
+}
+.level-switch .switch-cap {
+  align-self: center;
+  padding: 0 4px;
+}
+
+/* ---------- the school's screens: board, cards, moves, teacher ---------- */
+
+.chess-top {
+  padding: 8px 10px 4px;
+  gap: 6px;
+}
+.chess-top .icon-btn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.ct {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 'them' auto 'board' minmax(0, 1fr) 'me' auto 'strip' auto 'talk' minmax(118px, auto) 'foot' auto / minmax(0, 1fr);
+  gap: 4px;
+  padding: 0 10px calc(8px + var(--sab));
+}
+.ct-them {
+  grid-area: them;
+}
+.ct-board {
+  grid-area: board;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  max-height: 100vw;
+}
+.ct-me {
+  grid-area: me;
+}
+.ct-strip {
+  grid-area: strip;
+}
+.ct-talk {
+  grid-area: talk;
+}
+.ct-foot {
+  grid-area: foot;
+}
+.ct-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px;
+  z-index: 2;
+}
+.ct-face {
+  font-size: 27px;
+  line-height: 1;
+}
+.ct-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+.ct-who b {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-who small {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-taken {
+  font-size: 15px;
+  letter-spacing: -0.12em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pchip-sub .ct-taken {
+  font-size: 13px;
+}
+.ct-lead {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ok);
+}
+.ct-chat {
+  margin-left: auto;
+  max-width: 56%;
+  padding: 6px 11px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.25;
+  animation: chat-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes chat-in {
+  from {
+    transform: translateY(6px) scale(0.85);
+    opacity: 0;
+  }
+}
+.dots i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dots 1s infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dots {
+  50% {
+    opacity: 0.2;
+  }
+}
+.ct-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.ct-strip[hidden] {
+  display: none;
+}
+.ct-strip::-webkit-scrollbar {
+  display: none;
+}
+.mv {
+  flex: none;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  font-weight: 650;
+}
+.mv.on {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.mv-n {
+  flex: none;
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mv-v {
+  margin-left: 2px;
+  font-style: normal;
+  font-weight: 850;
+  font-size: 12px;
+}
+.v-great {
+  color: #22a55b;
+}
+.v-inaccuracy {
+  color: #d39a00;
+}
+.v-mistake {
+  color: #ea7317;
+}
+.v-blunder {
+  color: #e23b3b;
+}
+.ct-talk {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overscroll-behavior: contain;
+  max-height: 42vh;
+}
+.cnote {
+  display: flex;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--tone, var(--border));
+  animation: note-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@keyframes note-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.tone-good {
+  --tone: #22a55b;
+}
+.tone-idea {
+  --tone: var(--accent);
+}
+.tone-warn {
+  --tone: #e0a100;
+}
+.tone-bad {
+  --tone: #e23b3b;
+}
+.tone-trap {
+  --tone: #c026d3;
+}
+.tone-star {
+  --tone: #f5b301;
+  background: linear-gradient(120deg, rgba(245, 179, 1, 0.2), var(--surface) 60%);
+}
+.cnote-face {
+  font-size: 23px;
+  line-height: 1.1;
+}
+.cnote-main {
+  min-width: 0;
+  flex: 1;
+}
+.cnote-title {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 1px;
+}
+.cnote p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.cnote-more {
+  margin-top: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cnote .cnote-rest {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+.ct-foot {
+  display: flex;
+  gap: 8px;
+  min-height: 46px;
+}
+.ct-foot .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 11px 8px;
+  white-space: nowrap;
+}
+.ct-foot .btn small {
+  color: var(--muted);
+  font-weight: 600;
+}
+.ct-foot #act-prev,
+.ct-foot #act-next:not(.btn-primary),
+.screen-classic .ct-foot #act-next {
+  flex: 0 0 58px;
+}
+.ct-dots {
+  justify-content: center;
+  min-height: 22px;
+}
+.lesson-dots {
+  display: flex;
+  gap: 5px;
+}
+.lesson-dots i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 850;
+}
+.lesson-dots i.done,
+.lesson-dots i.ok {
+  background: #22a55b;
+  color: #fff;
+}
+.lesson-dots i.no {
+  background: #e23b3b;
+  color: #fff;
+}
+.lesson-dots i.on {
+  background: var(--accent);
+}
+.screen-drill .lesson-dots i {
+  width: 22px;
+  height: 22px;
+}
+.drill-rating {
+  font-weight: 800;
+  font-size: 14px;
+}
+.quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.quiz-opt {
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  font-weight: 650;
+  font-size: 15px;
+}
+.quiz-opt.yes {
+  border-color: #22a55b;
+  background: rgba(34, 165, 91, 0.2);
+}
+.quiz-opt.yes::after {
+  content: ' ✓';
+}
+.quiz-opt.no {
+  border-color: #e23b3b;
+  opacity: 0.6;
+}
+.quiz-opt.no::after {
+  content: ' ✗';
+}
+.quiz-why {
+  margin: 0;
+  padding: 2px 6px 6px;
+  font-size: 15px;
+}
+.ct-sparkle {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+}
+.ct-sparkle i {
+  position: absolute;
+  left: var(--x);
+  top: 45%;
+  font-style: normal;
+  font-size: 20px;
+  color: hsl(var(--h) 90% 62%);
+  opacity: 0;
+  animation: sparkle 1.3s ease-out var(--d) both;
+}
+@keyframes sparkle {
+  0% {
+    transform: translateY(40px) scale(0.2) rotate(0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-190px) scale(1.2) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+/* ---------- after the game ---------- */
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px 8px;
+}
+.rp-title {
+  font-size: 22px;
+  text-align: center;
+}
+.report h3 {
+  font-size: 15px;
+}
+.rp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rp-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 2px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.rp-stat b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-stat small {
+  font-size: 11px;
+  line-height: 1.15;
+  color: var(--muted);
+}
+.rp-stat i {
+  margin-left: 3px;
+  font-style: normal;
+  font-size: 12px;
+}
+.rp-stat .up {
+  color: #22a55b;
+}
+.rp-stat .down {
+  color: #e23b3b;
+}
+.rp-moral {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.rp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rp-chips small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.badge-ok {
+  background: rgba(34, 165, 91, 0.22);
+}
+[data-phase='over'] .ct-talk {
+  max-height: none;
+}
+[data-phase='over'] .ct {
+  grid-template-rows: auto minmax(150px, 0.8fr) auto auto minmax(0, 1fr) auto;
+}
+.chance {
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.chance figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.cc-read {
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.chance svg {
+  display: block;
+  width: 100%;
+  height: 74px;
+  touch-action: none;
+  cursor: pointer;
+}
+.cc-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.cc-even {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.cc-now {
+  stroke: var(--muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.cc-spot circle {
+  fill: currentColor;
+  stroke: var(--bg-2);
+  stroke-width: 2;
+}
+.cc-cap {
+  position: absolute;
+  left: 12px;
+  font-size: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.cc-top {
+  top: 25px;
+}
+.cc-bottom {
+  bottom: 9px;
+}
+
+/* ---------- the front page ---------- */
+
+.school-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 16px calc(24px + var(--sab));
+}
+.school-body > * {
+  flex: none;
+}
+.school-hello {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.school-hello p {
+  margin: 0;
+}
+.hello-owl {
+  font-size: 74px;
+  line-height: 1;
+  animation: owl 3s ease-in-out infinite;
+}
+@keyframes owl {
+  50% {
+    transform: rotate(-5deg) translateY(-3px);
+  }
+}
+.levels {
+  display: grid;
+  gap: 8px;
+}
+.level {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  font-size: 16px;
+}
+.level span {
+  font-size: 24px;
+}
+.school-hero {
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, var(--surface)), var(--surface));
+  border: 1px solid var(--border);
+}
+.hero-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.hero-rating {
+  text-align: center;
+}
+.hero-rating b {
+  display: block;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 850;
+}
+.hero-rating small,
+.hero-next {
+  font-size: 12px;
+  color: var(--muted);
+}
+.hero-side {
+  flex: 1;
+  min-width: 0;
+}
+.hero-goal {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.hero-bar {
+  height: 9px;
+  margin: 7px 0 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.hero-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+}
+.hero-facts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.hero-facts small {
+  font-weight: 600;
+  color: var(--muted);
+}
+.school-tabs {
+  position: relative;
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 2px 16px;
+}
+.school-tabs::-webkit-scrollbar {
+  display: none;
+}
+.school-tabs .chip {
+  flex: none;
+}
+.school-tabs .chip.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+.tab-dot {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-style: normal;
+  font-size: 12px;
+}
+.school-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.school-panel p {
+  margin: 0;
+}
+.insights {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 15px;
+}
+.insights ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.steps,
+.style-list,
+.lesson-list {
+  display: grid;
+  gap: 8px;
+}
+.step,
+.style-card,
+.lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+}
+.step-icon,
+.lesson-row > span:first-child {
+  font-size: 26px;
+  line-height: 1;
+}
+.step-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.step-main > span {
+  font-size: 14px;
+}
+.step-main > small,
+.style-card small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.step-main > b {
+  font-size: 16px;
+}
+.step-go,
+.lesson-row > i {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 20px;
+}
+.lesson-row.done > i {
+  color: var(--ok);
+  font-weight: 850;
+}
+.lesson-row > span:nth-child(2) > span {
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.past-won {
+  border-left: 4px solid #22a55b;
+}
+.past-lost {
+  border-left: 4px solid #e23b3b;
+}
+.past-drawn {
+  border-left: 4px solid var(--muted);
+}
+.style-face {
+  font-size: 40px;
+  line-height: 1;
+}
+.style-card.next {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.style-score {
+  text-align: right;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.style-score i {
+  font-style: normal;
+  color: var(--muted);
+}
+.style-score em {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-style: normal;
+  font-size: 12px;
+}
+.style-score small {
+  display: block;
+  font-weight: 600;
+}
+.stage-box {
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.stage-box summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 750;
+  cursor: pointer;
+}
+.stage-box[open] summary {
+  margin-bottom: 6px;
+}
+.stage-box .lesson-list {
+  margin-top: 8px;
+}
+.skill-head {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.skill-list,
+.trap-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.skill,
+.trap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.skill b,
+.trap b {
+  flex: 1;
+}
+.skill-icon,
+.trap span {
+  font-size: 24px;
+  line-height: 1;
+}
+.trap small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.skill-bar {
+  width: 80%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.skill-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.skill.learned,
+.trap.learned {
+  border-color: rgba(34, 165, 91, 0.7);
+}
+.skill.learned .skill-bar i {
+  background: #22a55b;
+}
+.skill.weak,
+.trap.weak {
+  border-color: rgba(234, 115, 23, 0.75);
+}
+.rating-line {
+  display: grid;
+  grid-template: 'cap cap cap' auto 'a line b' auto / auto 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rating-line figcaption {
+  grid-area: cap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rating-line svg {
+  grid-area: line;
+  width: 100%;
+  height: 46px;
+}
+.rating-line span:nth-of-type(1) {
+  grid-area: a;
+}
+.rating-line span:nth-of-type(2) {
+  grid-area: b;
+}
+
+/* ---------- sheets ---------- */
+
+.start-sheet,
+.skill-sheet,
+.chess-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.start-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
+  gap: 6px;
+}
+.start-style {
+  aspect-ratio: 1;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 25px;
+  line-height: 1;
+}
+.start-style.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+.start-about p {
+  margin: 3px 0 0;
+  font-size: 14px;
+}
+.help-pick {
+  display: grid;
+  gap: 6px;
+}
+.help-opt {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+}
+.help-opt.on {
+  border-color: var(--accent);
+}
+.help-opt > span:first-child {
+  font-size: 21px;
+}
+.help-opt b,
+.help-opt small,
+.chess-way b,
+.chess-way small {
+  display: block;
+}
+.help-opt small,
+.chess-way small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.chess-way {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  border-radius: 18px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+}
+.way-icon {
+  font-size: 38px;
+  line-height: 1;
+}
+.skill-sheet p,
+.skill-sheet ul {
+  margin: 0;
+}
+.tip-tier {
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 15px;
+}
+.tip-tier ul {
+  margin-top: 5px;
+  padding-left: 18px;
+}
+.tip-tier.locked {
+  opacity: 0.6;
+}
+.line-text {
+  line-height: 1.7;
+  font-weight: 650;
+}
+.line-text i {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 600;
+}
+.ga-man .chessman {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 68%;
+  transform: translateX(-50%);
+}
+
+/* ---------- wide windows: the board on the left, everything else beside it ---------- */
+
+@media (min-width: 760px) and (min-height: 480px), (orientation: landscape) and (min-width: 620px) {
+  .ct,
+  [data-phase='over'] .ct {
+    grid-template: 'board them' auto 'board talk' minmax(0, 1fr) 'board strip' auto 'board me' auto 'board foot' auto / minmax(0, 1.25fr) minmax(280px, 1fr);
+    gap: 8px 18px;
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 4px 18px calc(14px + var(--sab));
+  }
+  .ct-board {
+    max-height: none;
+    min-height: 0;
+  }
+  .ct-talk {
+    max-height: none;
+  }
+  .ct-strip {
+    flex-wrap: wrap;
+    max-height: 92px;
+    overflow-y: auto;
+  }
+  .school-body {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .style-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .school-tabs {
+    flex-wrap: wrap;
+  }
+}
+/* Short phones: less air, and the teacher keeps a few lines. */
+@media (max-height: 700px) and (max-width: 619px) {
+  .ct {
+    gap: 2px;
+  }
+  .ct-talk {
+    max-height: 29vh;
+  }
+  .ct-face {
+    font-size: 22px;
+  }
+  .cnote {
+    padding: 7px 10px;
+  }
+  .cnote p {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hello-owl,
+  .cnote,
+  .ct-chat,
+  .dots i {
+    animation: none;
+  }
+}
+
+/* Four games to choose from: two and two, or four small ones in a row. */
+.game-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.game-cards:has(.small) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.game-card.small {
+  padding: 6px 3px 9px;
+  border-radius: 16px;
+}
+.game-card.small b {
+  font-size: 12.5px;
+}
+.gc-chess {
+  --gc-a: #64748b;
+  --gc-b: #1e293b;
+}
+.gb-chess {
+  background: color-mix(in srgb, #64748b 34%, transparent);
+}
+@media (min-width: 700px) {
+  .game-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .game-card.small b {
+    font-size: 16px;
+  }
+}
+
+/* The sheet before a game is taller than a small phone: its buttons stay in view while the rest scrolls. */
+.modal:has(.start-sheet) .modal-actions {
+  position: sticky;
+  /* Down over the sheet's own padding, so nothing shows below them. */
+  bottom: calc(-16px - var(--sab));
+  z-index: 3;
+  padding: 12px 0 calc(16px + var(--sab));
+  margin-bottom: calc(-16px - var(--sab));
+  background: linear-gradient(transparent, var(--bg-2) 12px);
+}

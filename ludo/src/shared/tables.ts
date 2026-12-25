@@ -1,13 +1,14 @@
 import { BOARD_LENGTH } from './businessBoard.js';
 import { businessActor, businessAwards, type BusinessAction, type BusinessEvent, type BusinessRules, type BusinessState } from './business.js';
+import { chessActor, chessAwards, type ChessAction, type ChessEvent, type ChessRules, type ChessState } from './chess/duel.js';
 import type { TableAward } from './games.js';
 import { snakesActor, snakesAwards, type SnakesAction, type SnakesEvent, type SnakesRules, type SnakesState } from './snakes.js';
 import type { Color } from './types.js';
 
-/** What the two table games (everything but Ludo) have in common, for the server's manager and the phones' shared screen. */
-export type TableState = SnakesState | BusinessState;
-export type TableEvent = SnakesEvent | BusinessEvent;
-export type TableAction = SnakesAction | BusinessAction;
+/** What the table games (everything but Ludo) have in common, for the server's manager and the phones' shared screen. */
+export type TableState = SnakesState | BusinessState | ChessState;
+export type TableEvent = SnakesEvent | BusinessEvent | ChessEvent;
+export type TableAction = SnakesAction | BusinessAction | ChessAction;
 
 /** A table game as the phones get it: without the server's secrets (the order of the cards), with its clock. */
 export type PublicTable = TableState & { serverNow: number };
@@ -15,9 +16,12 @@ export type PublicTable = TableState & { serverNow: number };
 /** How a new lobby's games are played until the host says otherwise. */
 export const DEFAULT_SNAKES_RULES: Readonly<Required<SnakesRules>> = { freshBoard: false, surprises: true, bumps: false, pickDie: false };
 export const DEFAULT_BUSINESS_RULES: Readonly<Required<BusinessRules>> = { auctions: true, jackpot: true, rounds: 20 };
+export const DEFAULT_CHESS_RULES: Readonly<Required<ChessRules>> = { clock: 2, level: 1400 };
 
-export const tableActor = (s: TableState): Color => (s.kind === 'snakes' ? snakesActor(s) : businessActor(s));
-export const tableAwards = (s: TableState): TableAward[] => (s.kind === 'snakes' ? snakesAwards(s) : businessAwards(s));
+export const tableActor = (s: TableState): Color => (s.kind === 'snakes' ? snakesActor(s) : s.kind === 'chess' ? chessActor(s) : businessActor(s));
+export const tableAwards = (s: TableState): TableAward[] => (s.kind === 'snakes' ? snakesAwards(s) : s.kind === 'chess' ? chessAwards(s) : businessAwards(s));
+/** Who won: the first to finish, or nobody (a draw in chess). */
+export const tableWinners = (s: TableState): Color[] => (s.kind === 'chess' && !s.end?.winner ? [] : s.ranks.slice(0, 1));
 
 /** A copy without what only the server may know. */
 export function tableView<S extends TableState>(s: S): S {
@@ -87,6 +91,8 @@ export const walkOf = (e: { from: number; to: number; back?: true }): number => 
 
 /** How long the phones take to show these events. */
 export function tableMs(kind: TableState['kind'], events: readonly TableEvent[]): number {
+  // A chess clock waits for nobody's animations.
+  if (kind === 'chess') return 0;
   let ms = 0;
   for (const e of events) {
     if (e.type === 'move' && 'steps' in e) ms += 150 + e.steps * SNAKES_STEP_MS;

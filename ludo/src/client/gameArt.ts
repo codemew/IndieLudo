@@ -1,5 +1,6 @@
 import { GAME_INFO, GAME_KINDS, type GameKind } from '../shared/games.js';
 import { boxHtml } from './board/props.js';
+import { installPieces, pieceSvg } from './chess/pieces.js';
 import { esc } from './ui.js';
 
 /** The screen a game is played on (router.ts). */
@@ -36,6 +37,14 @@ const ART: Record<GameKind, () => string> = {
     return `<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="8" fill="#48a868"/>${tiles}</svg>
       ${tower(0.25, 0.26, 0.26, 0)}${tower(0.45, 0.24, 0.4, 3)}${tower(0.64, 0.28, 0.2, 1)}${tower(0.3, 0.5, 0.14, 2)}<span class="ga-up ga-em" style="--x:62%;--y:70%">🚕</span>`;
   },
+  chess: () => {
+    installPieces();
+    let cells = '';
+    for (let i = 0; i < 25; i++) cells += `<rect x="${(i % 5) * 20}" y="${Math.floor(i / 5) * 20}" width="20" height="20" fill="${i % 2 ? '#b98a5b' : '#f3e3c3'}"/>`;
+    const man = (x: number, y: number, side: 'w' | 'b', role: 'k' | 'q' | 'n' | 'p') => `<span class="ga-up ga-man" style="--x:${x}%;--y:${y}%">${pieceSvg(side, role)}</span>`;
+    return `<svg viewBox="0 0 100 100"><clipPath id="ga-h"><rect width="100" height="100" rx="8"/></clipPath><g clip-path="url(#ga-h)">${cells}</g></svg>
+      ${man(30, 28, 'b', 'k')}${man(70, 34, 'b', 'p')}${man(32, 80, 'w', 'n')}${man(68, 84, 'w', 'q')}`;
+  },
 };
 
 function pawn(x: number, y: number, color: string): string {
@@ -44,7 +53,7 @@ function pawn(x: number, y: number, color: string): string {
 
 export const gameArt = (kind: GameKind): string => `<span class="game-art ga-${kind}" aria-hidden="true"><span class="ga-board">${ART[kind]()}</span></span>`;
 
-/** The three games to choose from, as cards. `cls`: extra classes; `on`: the chosen one, for a radio group. */
+/** The games to choose from, as cards. `cls`: extra classes; `on`: the chosen one, for a radio group. */
 export function gameCards(opts: { on?: GameKind; disabled?: boolean; radio?: boolean; small?: boolean }): string {
   return GAME_KINDS.map((k) => {
     const g = GAME_INFO[k];

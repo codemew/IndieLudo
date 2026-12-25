@@ -27,7 +27,7 @@ beforeAll(async () => {
   router.register('home', (await import('../../../src/client/screens/home.js')).homeScreen);
   router.register('lobby', (await import('../../../src/client/screens/lobby.js')).lobbyScreen);
   router.register('results', (await import('../../../src/client/screens/results.js')).resultsScreen);
-  for (const n of ['game', 'snakes', 'business', 'blank']) router.register(n, () => void shown.push(n));
+  for (const n of ['game', 'snakes', 'business', 'chess', 'school', 'blank']) router.register(n, () => void shown.push(n));
 });
 beforeEach(() => {
   resetNet();
@@ -58,7 +58,7 @@ const SEATS = [seat('red', 1, 'alice'), seat('green', 2, 'bob'), seat('yellow', 
 const rng = { die: () => 1, int: (min: number) => min };
 
 describe('choosing a game', () => {
-  it('home: three cards, and tapping one creates a lobby for it', async () => {
+  it('home: a card for each game, and tapping one creates a lobby for it', async () => {
     show('home');
     expect([...document.querySelectorAll<HTMLElement>('#games .game-card')].map((b) => b.dataset.game)).toEqual([...GAME_KINDS]);
     replies['lobby:create'] = () => ({ ok: true, data: lobby({ game: 'snakes' }) });
@@ -71,6 +71,33 @@ describe('choosing a game', () => {
     modalButton('Create');
     await flush(20);
     expect(sentOf('lobby:create')[0]).toMatchObject({ name: 'Fam', game: 'business' });
+  });
+
+  it('chess asks first: learn from the computer, or play a friend?', async () => {
+    show('home');
+    click('#games [data-game=chess]');
+    expect(topModal().textContent).toContain('No password needed');
+    click('[data-way=school]', topModal());
+    expect(shown.at(-1)).toBe('school');
+    show('home');
+    click('#games [data-game=chess]');
+    click('[data-way=friend]', topModal());
+    await flush(300);
+    expect(topModal().querySelector<HTMLElement>('.game-card.on')!.dataset.game).toBe('chess');
+  });
+
+  it('a chess lobby: two seats, White and Black, the clock, and how strong a bot plays', async () => {
+    store.update({ lobby: lobby({ game: 'chess', chess: { clock: 2, level: 1400 }, members: [{ ...lobby().members[0], color: 'black' }] }) });
+    show('lobby');
+    expect([...document.querySelectorAll('.seat')].map((s) => s.className.match(/s-(white|black)/)?.[1])).toEqual(['white', 'black']);
+    expect(q('#size').hidden).toBe(true);
+    expect(q('#clock .mode-opt.on').textContent).toBe('10+5');
+    click('#clock [data-clock="4"]');
+    click('#bot-level [data-level="600"]');
+    await flush();
+    expect(sentOf('lobby:rules')).toEqual([{ clock: 4 }, { level: 600 }]);
+    click('#how');
+    expect(topModal().textContent).toContain('chess school');
   });
 
   it('the list says which game each lobby plays; my own opens the running game’s screen', async () => {

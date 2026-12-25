@@ -15,7 +15,7 @@ import { $, confirmDialog, el, esc, setHtml } from '../ui.js';
 import { anyTrade, deedHtml, offerSide, openDeeds, openTrade, type PublicBusiness, type Sheet } from './businessSheets.js';
 
 /** Everyone's figure, by colour. */
-export const FIGURES: Record<Color, string> = { red: '🛺', green: '🐘', yellow: '🚕', blue: '🚂', purple: '🦚', orange: '🐅' };
+export const FIGURES: Partial<Record<Color, string>> = { red: '🛺', green: '🐘', yellow: '🚕', blue: '🚂', purple: '🦚', orange: '🐅' };
 
 const WHY: Record<string, string> = { tax: 'Tax', card: 'Card', fine: 'Fine', repairs: 'Repairs', jackpot: 'Holiday jackpot!' };
 

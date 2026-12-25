@@ -54,7 +54,7 @@ export const ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
 };
 
-export const COLOR_NAME: Record<Color, string> = { red: 'Red', green: 'Green', yellow: 'Yellow', blue: 'Blue', purple: 'Purple', orange: 'Orange' };
+export const COLOR_NAME: Record<Color, string> = { red: 'Red', green: 'Green', yellow: 'Yellow', blue: 'Blue', purple: 'Purple', orange: 'Orange', white: 'White', black: 'Black' };
 
 const ERRORS: Record<string, string> = {
   NETWORK: 'No connection. Check your internet.',
@@ -104,6 +104,9 @@ const ERRORS: Record<string, string> = {
   SAME_SEAT: "That's your own seat.",
   SWAP_EXPIRED: 'That swap request is no longer valid.',
   TEAMS_NEED_FOUR: 'Team-up needs the 4-player board with all 4 seats filled: add bots to the open ones.',
+  CHESS_FOR_TWO: 'Chess is for two. The others can watch: ask them to tap 👀 Watch instead first.',
+  NO_MORE_HINTS: 'No more hints here. You can do it!',
+  PLAYING_A_PERSON: 'You are playing a person right now. No teacher until that game is over!',
   TOO_MANY_PLAYERS: 'Too many players for that board: someone has to watch or leave first.',
   NOT_HOME: 'Only tokens that are home can make a wildcard entry.',
   NO_LAPS_LEFT: 'That token has had its extra lap already.',
@@ -212,7 +215,7 @@ export function modal(opts: { title: string; body: string | HTMLElement; actions
     }
   });
   root.appendChild(wrap);
-  ($(wrap, 'input') as HTMLInputElement | null)?.focus();
+  ($(wrap, 'input:not([type=range])') as HTMLInputElement | null)?.focus();
   return { close, root: wrap };
 }
 
@@ -228,6 +231,11 @@ export function confirmDialog(title: string, text: string, confirmLabel = 'Confi
       onDismiss: () => resolve(false),
     });
   });
+}
+
+/** Scrolls a row sideways so that `node` is in its middle. (scrollIntoView would move the page round it as well.) */
+export function centreIn(row: HTMLElement, node: HTMLElement | null): void {
+  if (node) row.scrollLeft = node.offsetLeft - (row.clientWidth - node.offsetWidth) / 2;
 }
 
 export function timeAgo(ts: number): string {

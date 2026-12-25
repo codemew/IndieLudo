@@ -13,6 +13,7 @@ import type { DeviceService, SessionService } from './sessions.js';
 import type { UserService } from './users.js';
 import type { VoiceServer } from './sfu.js';
 import type { VoiceManager } from './voice.js';
+import type { ChessSchool } from './chess/school.js';
 
 /** Services shared by the HTTP API, the admin routes and the socket layer. */
 export interface Ctx {
@@ -32,6 +33,8 @@ export interface Ctx {
   games: GameManager;
   /** Snakes & Ladders and Business. */
   tables: TableGames;
+  /** The chess school: training games against the computer. */
+  school: ChessSchool;
   voice: VoiceManager;
   /** The built-in voice server (UDP). */
   sfu: VoiceServer;

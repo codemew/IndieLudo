@@ -5,9 +5,11 @@ import { installNetworkListeners } from './net.js';
 import { installOrientationLock } from './fullscreen.js';
 import { installRotateHint } from './rotateHint.js';
 import { tidyUpdateUrl } from './update.js';
-import { register, go } from './router.js';
+import { toast } from './ui.js';
+import { register, go, type ScreenFn } from './router.js';
 import { adminScreen } from './screens/admin.js';
 import { businessScreen } from './screens/business.js';
+import { chessScreen } from './screens/chess.js';
 import { gameScreen } from './screens/game.js';
 import { gateScreen } from './screens/gate.js';
 import { homeScreen } from './screens/home.js';
@@ -32,9 +34,41 @@ register('lobby', lobbyScreen);
 register('game', gameScreen);
 register('snakes', snakesScreen);
 register('business', businessScreen);
+register('chess', chessScreen);
+// The chess school with its books is as big as all the rest together: loaded when someone goes there.
+register('school', later(() => import('./screens/school.js').then((m) => m.schoolScreen)));
+register('training', later(() => import('./screens/training.js').then((m) => m.trainingScreen)));
+register('lesson', later(() => import('./screens/lesson.js').then((m) => m.lessonScreen)));
+register('drill', later(() => import('./screens/drill.js').then((m) => m.drillScreen)));
+register('classic', later(() => import('./screens/classic.js').then((m) => m.classicScreen)));
 register('results', resultsScreen);
 register('match', matchScreen);
 register('admin', adminScreen);
+
+/** A screen whose code comes when it is first shown. */
+function later(load: () => Promise<ScreenFn>): ScreenFn {
+  return (root, params) => {
+    let gone = false;
+    let cleanup: (() => void) | void;
+    root.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+    load().then(
+      (screen) => {
+        if (gone) return;
+        root.innerHTML = '';
+        cleanup = screen(root, params);
+      },
+      () => {
+        if (gone) return;
+        toast('Couldn’t load this page. Check your connection, or update the app.', 'error', 4000);
+        go('home');
+      },
+    );
+    return () => {
+      gone = true;
+      cleanup?.();
+    };
+  };
+}
 
 installUnlockListeners();
 startLobbyMusic();

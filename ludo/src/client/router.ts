@@ -13,12 +13,13 @@ export function currentScreen(): string | null {
 
 /**
  * Swaps the screen with a short slide/fade; the previous screen's cleanup runs first.
- * Going to the screen that is already showing is a no-op (screens re-render from the store).
+ * Going to the screen that is already showing is a no-op (screens re-render from the store), unless
+ * it is wanted `anew`: the next game on the same screen, say.
  */
-export function go(name: string, params?: Record<string, unknown>): void {
+export function go(name: string, params?: Record<string, unknown>, anew = false): void {
   const fn = screens.get(name);
   if (!fn) throw new Error(`unknown screen ${name}`);
-  if (current?.name === name) return;
+  if (current?.name === name && !anew) return;
   current?.cleanup?.();
   const app = document.getElementById('app')!;
   // Every screen still on the page leaves, including ones mid-transition from a quick earlier go().

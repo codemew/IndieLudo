@@ -2,12 +2,13 @@ import crypto from 'node:crypto';
 import { SCHEMAS, matchesSchema, type Ack, type TableIntent } from '../shared/protocol.js';
 import type { Rng, TableKind } from '../shared/games.js';
 import { applyBusiness, createBusiness, surrenderBusiness, type BusinessAction } from '../shared/business.js';
+import { applyChess, createChess, flagChess, surrenderChess, timeLeft, type ChessAction, type ChessState } from '../shared/chess/duel.js';
 import { applySnakes, createSnakes, surrenderSnakes, type SnakesAction } from '../shared/snakes.js';
 import { tableActor, tableMs, tableView, type PublicTable, type TableAction, type TableEvent, type TableState } from '../shared/tables.js';
 import { MAX_MISSED_TURNS, tempoOf, type Color, type Seat } from '../shared/types.js';
 import type { DB } from './db.js';
 import type { DiceFn } from './dice.js';
-import { businessRulesOf, snakesRulesOf, type Lobby } from './lobbies.js';
+import { businessRulesOf, chessRulesOf, snakesRulesOf, type Lobby } from './lobbies.js';
 import { BOT_BATTLE_THINK_MS, SeatedGames, type LiveGame as Live } from './seatedGames.js';
 import { chooseBusiness, chooseSnakes } from './tableBots.js';
 
@@ -24,6 +25,8 @@ export interface TableGamesOptions {
   /** A change to send out, already without the server's secrets. */
   onUpdate?: (state: PublicTable, events?: TableEvent[]) => void;
   onGameOver?: (state: TableState) => void;
+  /** What a bot plays in a game of chess ("e2e4"). */
+  chessMove?: (state: ChessState) => Promise<string | null>;
   log?: (msg: string) => void;
 }
 
@@ -33,8 +36,10 @@ type LiveTable = Live<TableState, TableEvent>;
 const PHASE_TIME: Partial<Record<string, number>> = { picking: 0.6, auction: 0.7, trade: 1.5, manage: 1.5, debt: 2 };
 
 /**
- * Snakes & Ladders and Business, run like Ludo: the phones only say what they would like to do, the
- * server rolls, checks and decides. Exactly one player is to act at any moment (tableActor).
+ * Snakes & Ladders, Business and chess, run like Ludo: the phones only say what they would like to
+ * do, the server rolls, checks and decides. Exactly one player is to act at any moment (tableActor).
+ * Chess differs in two ways: its clocks take the place of the turn timer, and nobody ever plays for
+ * a person. Someone who goes offline loses time, and someone who leaves has given up.
  */
 export class TableGames extends SeatedGames<TableState, TableEvent> {
   private readonly rng: Rng;
@@ -42,7 +47,7 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
   private readonly animScale: number;
 
   constructor(private opts: TableGamesOptions) {
-    super(opts, ['snakes', 'business']);
+    super(opts, ['snakes', 'business', 'chess']);
     this.rng = { die: opts.dice, int: opts.randomInt ?? ((min, max) => crypto.randomInt(min, max)) };
     this.botDelayMs = opts.botDelayMs ?? 1400;
     this.animScale = opts.animScale ?? 1;
@@ -63,6 +68,7 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
 
   create(lobby: Lobby): TableState {
     const opts = { id: crypto.randomUUID(), lobbyId: lobby.id, seats: SeatedGames.seatsOf(lobby), rng: this.rng };
+    if (lobby.game === 'chess') return this.open(createChess({ ...opts, rules: chessRulesOf(lobby) }), lobby);
     return this.open(lobby.game === 'business' ? createBusiness({ ...opts, rules: businessRulesOf(lobby) }) : createSnakes({ ...opts, rules: snakesRulesOf(lobby) }), lobby);
   }
 
@@ -76,7 +82,10 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
     const { state } = game;
     if (game.seen.has(p.actionId)) return { ok: true };
     if (state.finished) return { ok: false, error: 'GAME_OVER' };
-    const seat = this.actorSeat(state);
+    // What only makes sense in the other games.
+    if (isChessAct(action) ? state.kind !== 'chess' : state.kind === 'chess' && action.act !== 'accept') return this.badPayload(userId, 'table:act', payload);
+    // A word about a draw may be said at any time; everything else on one's own turn.
+    const seat = state.kind === 'chess' && action.act !== 'move' ? (state.seats.find((s) => s.userId === userId) ?? this.actorSeat(state)) : this.actorSeat(state);
     if (seat.userId !== userId || seat.controller === 'bot') return { ok: false, error: 'NOT_YOUR_TURN' };
     if (p.version !== state.version) return { ok: false, error: 'STALE_VERSION' };
     const events = this.attempt(() => this.apply(state, seat.color, action));
@@ -102,7 +111,7 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
     if (!seat) return { ok: false, error: 'NOT_SEATED' };
     const before = tableActor(state);
     const left = state.deadline - Date.now();
-    const events = this.attempt(() => (state.kind === 'snakes' ? surrenderSnakes(state, seat.color, this.rng) : surrenderBusiness(state, seat.color, this.rng)));
+    const events = this.attempt(() => (state.kind === 'chess' ? surrenderChess(state, seat.color) : state.kind === 'snakes' ? surrenderSnakes(state, seat.color, this.rng) : surrenderBusiness(state, seat.color, this.rng)));
     if (!Array.isArray(events)) return events;
     this.opts.log?.(`[game ${state.id}] ${seat.username} surrendered`);
     this.remember(game, p.actionId);
@@ -117,6 +126,7 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
   }
 
   private apply(state: TableState, color: Color, action: TableAction): TableEvent[] {
+    if (state.kind === 'chess') return applyChess(state, color, action as ChessAction);
     return state.kind === 'snakes' ? applySnakes(state, color, action as SnakesAction, this.rng) : applyBusiness(state, color, action as BusinessAction, this.rng);
   }
 
@@ -141,6 +151,7 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
     game.timer = undefined;
     const { state } = game;
     if (state.finished) return;
+    if (state.kind === 'chess') return this.runClock(game as Live<ChessState, TableEvent>);
     const pace = tableMs(state.kind, game.lastEvents) * this.animScale * tempoOf(state);
     game.lastEvents = [];
     const seat = this.actorSeat(state);
@@ -156,10 +167,60 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
     game.timer = setTimeout(() => this.play(game, true), ms);
   }
 
+  // ---- chess ----
+
+  protected override takesOver(state: TableState): boolean {
+    return state.kind !== 'chess';
+  }
+
+  /** The time the server was down is nobody's. */
+  protected override woke(state: TableState): void {
+    if (state.kind === 'chess') state.clockAt = Date.now();
+  }
+
+  /** The clock of whoever is to move runs until it is empty; a bot thinks for a moment and moves. */
+  private runClock(game: Live<ChessState, TableEvent>): void {
+    const { state } = game;
+    game.lastEvents = [];
+    const now = Date.now();
+    const left = Math.max(0, timeLeft(state, now));
+    state.deadline = now + left;
+    const seat = this.actorSeat(state);
+    const live = game as unknown as LiveTable;
+    if (seat.controller !== 'bot') {
+      game.timer = setTimeout(() => this.commit(live, flagChess(state), seat.color), left);
+      return;
+    }
+    const { version } = state;
+    const think = state.botBattle ? 350 : Math.min(this.botDelayMs, left / 20);
+    game.timer = setTimeout(() => {
+      const still = () => this.games.get(state.id) === live && !state.finished && state.version === version;
+      void (this.opts.chessMove?.(state) ?? Promise.resolve(null))
+        .catch((err: Error) => {
+          this.opts.log?.(`[game ${state.id}] the chess engine failed: ${err.message}`);
+          return null;
+        })
+        .then((uci) => {
+          if (!still()) return;
+          // Without a move there is no game: the bot gives up rather than leave a person waiting.
+          const events = this.attempt(() => (uci ? applyChess(state, seat.color, { act: 'move', uci }) : surrenderChess(state, seat.color)));
+          if (Array.isArray(events)) this.commit(live, events, seat.color);
+        });
+    }, think);
+  }
+
+  /** Nobody plays on for someone who leaves a game of chess: they have given up. */
+  override leave(gameId: string, userId: number): void {
+    const game = this.games.get(gameId);
+    const seat = game?.state.seats.find((s) => s.userId === userId);
+    if (game && seat && game.state.kind === 'chess' && !game.state.finished) return this.commit(game, surrenderChess(game.state, seat.color), seat.color);
+    super.leave(gameId, userId);
+  }
+
   /** The server acts for whoever is to act: a bot, or a person whose timer ran out (MAX_MISSED_TURNS in a row and a bot takes the seat). */
   private play(game: LiveTable, timedOut: boolean): void {
     const { state } = game;
-    if (state.finished) return;
+    if (state.finished || state.kind === 'chess') return;
     const seat = this.actorSeat(state);
     if (timedOut && seat.controller === 'human') {
       seat.timeouts++;
@@ -170,6 +231,9 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
     this.commit(game, this.apply(state, seat.color, action), seat.color);
   }
 }
+
+/** Something only a game of chess knows ("accept" is an answer in Business too). */
+const isChessAct = (a: TableAction): boolean => a.act === 'move' || a.act === 'refuse' || (a.act === 'offer' && !('to' in a));
 
 /** The action in a payload (its fields already have the right types), or null when it isn't one. */
 export function actionOf(p: TableIntent): TableAction | null {
@@ -183,8 +247,13 @@ export function actionOf(p: TableIntent): TableAction | null {
     case 'mortgage':
     case 'redeem':
       return p.square === undefined ? null : { act: p.act, square: p.square };
+    case 'move':
+      return p.uci === undefined ? null : { act: 'move', uci: p.uci };
+    case 'refuse':
+      return { act: p.act };
     case 'offer':
-      return p.to === undefined ? null : { act: 'offer', to: p.to, give: p.give ?? [], want: p.want ?? [], giveCash: p.giveCash ?? 0, wantCash: p.wantCash ?? 0 };
+      // A draw (chess) goes to the only other player; a trade names who it is for.
+      return p.to === undefined ? { act: 'offer' } : { act: 'offer', to: p.to, give: p.give ?? [], want: p.want ?? [], giveCash: p.giveCash ?? 0, wantCash: p.wantCash ?? 0 };
     case 'roll':
     case 'fine':
     case 'pass':

@@ -1,5 +1,5 @@
 import { AVATARS, avatarFace, isAvatarId } from '../../shared/avatars.js';
-import { GAME_INFO, type GameKind } from '../../shared/games.js';
+import { GAME_INFO, seatsFor, type GameKind } from '../../shared/games.js';
 import { gameCards, screenOf } from '../gameArt.js';
 import { MAX_SPECTATORS, type LobbySummary, type OnlineUser, type PublicLobby } from '../../shared/types.js';
 import { humanIds } from '../../shared/lobbyPeople.js';
@@ -73,6 +73,7 @@ export function homeScreen(root: HTMLElement): () => void {
   root.querySelectorAll<HTMLButtonElement>('#games .game-card').forEach((b) => {
     b.onclick = () => {
       play('tap');
+      if (b.dataset.game === 'chess') return chessDialog();
       createLobbyDialog(b.dataset.game as GameKind);
     };
   });
@@ -228,7 +229,7 @@ function renderList(list: HTMLElement, lobbies: LobbySummary[], mine: PublicLobb
   }
   lobbies.forEach((l, i) => {
     const isMine = mine?.id === l.id;
-    const size = l.size ?? 4;
+    const size = seatsFor(l);
     const card = el<HTMLButtonElement>(`
       <button class="lobby-card" style="animation-delay:${i * 40}ms">
         <div class="lobby-main">
@@ -247,9 +248,27 @@ function renderList(list: HTMLElement, lobbies: LobbySummary[], mine: PublicLobb
   });
 }
 
+/** Chess comes in two kinds: with the teacher against the computer, or with a friend and no help at all. */
+function chessDialog(): void {
+  const body = el(`
+    <div class="chess-pick">
+      <button class="chess-way" data-way="school"><span class="way-icon">🦉</span><span><b>Learn against the computer</b><small>A teacher at your side: hints, reasons, second tries, lessons, traps and all styles of play. No password needed.</small></span></button>
+      <button class="chess-way" data-way="friend"><span class="way-icon">👥</span><span><b>Play a friend</b><small>A lobby for two, with clocks and voice chat. No tips: just the two of you.</small></span></button>
+    </div>`);
+  const m = modal({ title: '♟️ Chess', body, actions: [{ label: 'Cancel' }] });
+  body.onclick = (e) => {
+    const way = (e.target as Element).closest<HTMLElement>('[data-way]')?.dataset.way;
+    if (!way) return;
+    play('tap');
+    m.close();
+    if (way === 'school') go('school');
+    else createLobbyDialog('chess');
+  };
+}
+
 /** Join with the password: on a free seat, or to watch (the only choice once a game runs or the seats are full). */
 function joinLobbyDialog(l: LobbySummary): void {
-  const canSit = l.status === 'waiting' && l.players < (l.size ?? 4);
+  const canSit = l.status === 'waiting' && l.players < seatsFor(l);
   const canWatch = (l.watching ?? 0) < MAX_SPECTATORS;
   const body = el(`
     <form class="form" autocomplete="off">

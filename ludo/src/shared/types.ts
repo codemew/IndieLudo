@@ -1,15 +1,19 @@
 import type { BoardSize } from './board.js';
 import type { BusinessRules } from './business.js';
+import type { ChessRules } from './chess/duel.js';
 import type { GameKind, TableKind } from './games.js';
 import type { SnakesRules } from './snakes.js';
 import type { ThemeId } from './themes.js';
 
-export type Color = 'red' | 'green' | 'yellow' | 'blue' | 'purple' | 'orange';
+/** A seat's colour. White and Black are the two seats of a chess game; the others are every other board's. */
+export type Color = 'red' | 'green' | 'yellow' | 'blue' | 'purple' | 'orange' | 'white' | 'black';
 
 /** The 4-player board's colours, clockwise (turn order). Other boards: boardOf(n).colors. */
 export const COLORS: readonly Color[] = ['red', 'green', 'yellow', 'blue'];
-/** Every seat colour there is: the 5-player board adds purple, the 6-player board orange too. */
+/** Every seat colour on the round boards: the 5-player board adds purple, the 6-player board orange too. */
 export const ALL_COLORS: readonly Color[] = ['red', 'green', 'yellow', 'blue', 'purple', 'orange'];
+/** The two sides of a chess game, White first. */
+export const CHESS_COLORS: readonly Color[] = ['white', 'black'];
 
 /** Team-up (4-player board only) partners sit diagonally opposite: red with yellow, green with blue. */
 export const TEAMMATE: Readonly<Partial<Record<Color, Color>>> = { red: 'yellow', yellow: 'red', green: 'blue', blue: 'green' };
@@ -356,6 +360,7 @@ export interface PublicLobby {
   game?: GameKind;
   snakes?: SnakesRules;
   business?: BusinessRules;
+  chess?: ChessRules;
   /** Seconds to pick a token after rolling in the next game (MOVE_SECONDS_MIN to MOVE_SECONDS_MAX; the server always sends it). */
   moveSeconds?: number;
 }
@@ -373,8 +378,9 @@ export interface LobbySummary {
   teams: boolean;
   /** Team-up with turn sharing (only meaningful with `teams`). */
   share?: boolean;
-  /** Seats (the board): 4, 5 or 6. */
+  /** Seats (the board): 4, 5 or 6; `seats`: chess, which has two. */
   size: BoardSize;
+  seats?: 2;
   powerUps?: boolean;
   golden?: boolean;
   portals?: boolean;
@@ -459,6 +465,8 @@ export interface MatchSummary {
   golden?: true;
   portals?: true;
   botBattle?: true;
+  /** Nobody won (chess). */
+  draw?: true;
   /** In finishing order. */
   players: MatchPlayer[];
 }

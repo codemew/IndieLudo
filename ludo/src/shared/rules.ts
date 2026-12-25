@@ -50,7 +50,7 @@ export function createGameState(opts: {
   if (seats.some((s) => !colors.includes(s.color))) throw new RuleError('INVALID_COLOR');
   if (new Set(seats.map((s) => s.color)).size !== seats.length) throw new RuleError('DUPLICATE_COLOR');
   if (opts.teams && (seats.length !== 4 || colors.length !== 4)) throw new RuleError('TEAMS_NEED_FOUR');
-  const tokens = { red: [], green: [], yellow: [], blue: [], purple: [], orange: [] } as Record<Color, number[]>;
+  const tokens = { red: [], green: [], yellow: [], blue: [], purple: [], orange: [] } as unknown as Record<Color, number[]>;
   for (const s of seats) tokens[s.color] = Array(TOKENS_PER_PLAYER).fill(BASE);
   const golden = opts.golden && Object.fromEntries(seats.flatMap((s) => (Number.isInteger(opts.golden![s.color]) ? [[s.color, opts.golden![s.color]! % TOKENS_PER_PLAYER]] : [])));
   const state: GameState = {

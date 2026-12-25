@@ -69,11 +69,11 @@ export function matchTags(m: {
   ];
 }
 
-function playerRow(p: MatchPlayer, me: number | undefined, teams: boolean): string {
+function playerRow(p: MatchPlayer, me: number | undefined, teams: boolean, draw: boolean): string {
   const mine = me !== undefined && p.userId === me;
   return `
     <li class="mp p-${p.color}${p.won ? ' won' : ''}${mine ? ' mine' : ''}">
-      <span class="mp-place">${teams ? (p.won ? '1st' : '2nd') : PLACES[p.place - 1]}</span>
+      <span class="mp-place">${draw ? '½' : teams ? (p.won ? '1st' : '2nd') : PLACES[p.place - 1]}</span>
       <span class="pchip-dot${p.avatar && !p.bot ? ' has-avatar' : ''}" aria-hidden="true">${p.bot ? '🤖' : esc(avatarFace(p.avatar, p.username))}</span>
       <span class="mp-name"><span class="pn-text">${esc(p.username)}</span>${mine ? '<em>you</em>' : ''}${p.surrendered ? '<span title="Surrendered">🏳️</span>' : ''}${p.left ? '<span title="Left the game; a bot played on">🚪</span>' : ''}</span>
       <span class="mp-awards">${p.awards.map((a) => `<span title="${esc(a.title)}">${awardIcon({ key: a.key as never, icon: a.icon })}</span>`).join('')}</span>
@@ -85,7 +85,7 @@ export function matchCard(m: MatchSummary, me: number | undefined, now = Date.no
   const winners = m.players.filter((p) => p.won).map((p) => p.username);
   const iPlayed = me !== undefined && m.players.some((p) => p.userId === me);
   const iWon = iPlayed && m.players.some((p) => p.userId === me && p.won);
-  const label = `${whenText(m.endedAt, now)}: ${winners.join(' and ')} won${iPlayed ? (iWon ? ', you won' : ', you played') : ''}. Open the match`;
+  const label = `${whenText(m.endedAt, now)}: ${m.draw ? 'a draw' : `${winners.join(' and ')} won`}${iPlayed ? (iWon ? ', you won' : ', you played') : ''}. Open the match`;
   return `
     <li class="match-card${iWon ? ' i-won' : ''}" data-id="${esc(m.id)}">
       <button class="match-open" aria-label="${esc(label)}">
@@ -96,7 +96,7 @@ export function matchCard(m: MatchSummary, me: number | undefined, now = Date.no
         <span class="match-tags">${matchTags({ ...m, players: m.players.length })
           .map((t) => `<span class="badge">${t}</span>`)
           .join('')}</span>
-        <ol class="match-players">${m.players.map((p) => playerRow(p, me, Boolean(m.teams))).join('')}</ol>
+        <ol class="match-players">${m.players.map((p) => playerRow(p, me, Boolean(m.teams), Boolean(m.draw))).join('')}</ol>
       </button>
     </li>`;
 }

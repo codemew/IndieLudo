@@ -77,6 +77,8 @@ export interface TableGame<S extends PublicTable, E extends TableEvent> {
 
 export interface TableSpec<S extends PublicTable, E extends TableEvent> {
   stage: (s: S) => Omit<StageOptions, 'wrap'>;
+  /** The order of the players' cards, when it isn't the order of play. */
+  order?: (s: S, me: Color | undefined) => Color[];
   make: (shell: Shell<S>) => TableGame<S, E>;
 }
 
@@ -105,7 +107,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
   let animating = false;
   let destroyed = false;
   const pending: { state: S; events?: E[] }[] = [];
-  const [topRow, bottomRow] = chipRows(gs.seats.map((s) => s.color));
+  const [topRow, bottomRow] = chipRows(spec.order?.(gs, gs.seats.find((s) => s.userId === myId)?.color) ?? gs.seats.map((s) => s.color));
   const chips = (row: Color[]) => row.map((c) => `<div class="pchip" data-color="${c}"></div>`).join('');
 
   // The same layout as the Ludo screen, in every shape of window.

@@ -3,9 +3,10 @@ import type { NetStats } from './net.js';
 import type { EmoteId } from './emotes.js';
 import type { GameKind } from './games.js';
 import type { PublicTable, TableEvent } from './tables.js';
+import type { Drill, SchoolHome, TrainingView } from './chess/school.js';
 import type { ThemeId } from './themes.js';
 import type { AbandonVote, AbandonVoteEnd, Color, GameEvent, LobbySummary, OnlineUser, PublicGameState, PublicLobby, SwapEnd, SwapRequest, Turn, VoiceSlot, VoiceState } from './types.js';
-import { ALL_COLORS, MAX_VOICE_PEERS } from './types.js';
+import { ALL_COLORS, CHESS_COLORS, MAX_VOICE_PEERS } from './types.js';
 
 /** Every socket call is acknowledged with one of these. */
 export type Ack<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
@@ -39,6 +40,8 @@ export interface TableIntent extends RollIntent {
   want?: number[];
   giveCash?: number;
   wantCash?: number;
+  /** A chess move, "e2e4". */
+  uci?: string;
 }
 
 /** The optional rules the host can change; each game reads its own. */
@@ -55,6 +58,9 @@ export interface LobbyRules {
   jackpot?: boolean;
   /** 0: the last one standing wins. */
   rounds?: number;
+  /** Chess: which clock (CLOCKS), and how strong a bot plays (BOT_LEVELS). */
+  clock?: number;
+  level?: number;
 }
 
 /** Someone reacted, or threw something at a player (`to`). */
@@ -130,6 +136,26 @@ export interface ClientToServer {
   'table:resume': (p: { gameId: string }, ack: (r: Ack<PublicTable>) => void) => void;
   /** A reaction, or something thrown at a player (`to`). Anyone in the game or watching it. */
   'game:emote': (p: { gameId: string; emote: string; to?: Color }, ack: (r: Ack) => void) => void;
+  // ---- The chess school: one player against the computer, with a teacher (server/chess/school.ts) ----
+  'chess:home': (p: Record<string, never>, ack: (r: Ack<SchoolHome>) => void) => void;
+  /** How well I play, when I come in for the first time (LEVELS). */
+  'chess:level': (p: { level: number }, ack: (r: Ack<SchoolHome>) => void) => void;
+  /** How much the teacher talks, from now on. */
+  'chess:talk': (p: { help: string }, ack: (r: Ack) => void) => void;
+  'chess:start': (p: { style?: string; strength?: number; side?: string; help?: string; trap?: string; opening?: string; lesson?: string; step?: number }, ack: (r: Ack<TrainingView>) => void) => void;
+  'chess:open': (p: { gameId: string }, ack: (r: Ack<TrainingView>) => void) => void;
+  /** My move ("e2e4"). What comes of it arrives as `chess:game`. */
+  'chess:move': (p: { gameId: string; version: number; uci: string }, ack: (r: Ack) => void) => void;
+  /** After a mistake: take it back and try again, or go on with it. */
+  'chess:again': (p: { gameId: string; version: number }, ack: (r: Ack) => void) => void;
+  'chess:keep': (p: { gameId: string; version: number }, ack: (r: Ack) => void) => void;
+  /** One more step of help in this position. */
+  'chess:hint': (p: { gameId: string; version: number }, ack: (r: Ack) => void) => void;
+  'chess:resign': (p: { gameId: string }, ack: (r: Ack) => void) => void;
+  /** Exercises: of one skill, from one opening, a mix, or my own mistakes (`cards`). */
+  'chess:drill': (p: { count: number; skill?: string; opening?: string; cards?: boolean }, ack: (r: Ack<Drill[]>) => void) => void;
+  'chess:solved': (p: { id: string; from: string; ok: boolean }, ack: (r: Ack<{ rating: number; learned?: string; tip?: string }>) => void) => void;
+  'chess:lesson': (p: { id: string }, ack: (r: Ack) => void) => void;
   'voice:get': (p: { lobbyId: string }, ack: (r: Ack<VoiceState>) => void) => void;
   'voice:join': (p: { lobbyId: string }, ack: (r: Ack<VoiceJoined>) => void) => void;
   'voice:leave': (p: { lobbyId: string }, ack: (r: Ack) => void) => void;
@@ -288,6 +314,8 @@ export interface ServerToClient {
   'game:roll': (u: RollUpdate) => void;
   'table:state': (u: TableUpdate) => void;
   'game:emote': (e: Emote) => void;
+  /** My training game, as it is now. */
+  'chess:game': (v: TrainingView) => void;
   /** An admin changed the board's theme. */
   'game:theme': (p: { gameId: string; theme: ThemeId }) => void;
   /** To an admin's own phone only: the forced roll that was set (or is used up: null). */
@@ -310,7 +338,7 @@ type FieldType = 'string' | 'int' | 'bool' | 'color' | 'ints';
 /** `max`/`min`: a string's length, a number's value; for a list of numbers (`ints`) each one's value, with `count` how many at most. */
 export type Schema = Record<string, { type: FieldType; max?: number; min?: number; count?: number; optional?: boolean }>;
 
-const COLOR_SET = new Set<string>(ALL_COLORS);
+const COLOR_SET = new Set<string>([...ALL_COLORS, ...CHESS_COLORS]);
 
 /**
  * Strict payload check: every field must be present with the right type, and unknown
@@ -393,6 +421,8 @@ export const SCHEMAS = {
     auctions: { type: 'bool', optional: true },
     jackpot: { type: 'bool', optional: true },
     rounds: { type: 'int', optional: true },
+    clock: { type: 'int', optional: true },
+    level: { type: 'int', optional: true },
   },
   lobbyGame: { game: { type: 'string', max: 16 } },
   tableAct: {
@@ -408,7 +438,25 @@ export const SCHEMAS = {
     want: { type: 'ints', max: 39, count: 28, optional: true },
     giveCash: { type: 'int', max: 10_000_000, optional: true },
     wantCash: { type: 'int', max: 10_000_000, optional: true },
+    uci: { type: 'string', min: 4, max: 5, optional: true },
   },
+  chessLevel: { level: { type: 'int', max: 9 } },
+  chessTalk: { help: { type: 'string', max: 8 } },
+  chessStart: {
+    style: { type: 'string', max: 16, optional: true },
+    strength: { type: 'int', max: 4000, optional: true },
+    side: { type: 'string', max: 1, optional: true },
+    help: { type: 'string', max: 8, optional: true },
+    trap: { type: 'string', max: 24, optional: true },
+    opening: { type: 'string', max: 24, optional: true },
+    lesson: { type: 'string', max: 24, optional: true },
+    step: { type: 'int', max: 30, optional: true },
+  },
+  chessMove: { gameId: { type: 'string', max: 64 }, version: { type: 'int' }, uci: { type: 'string', min: 4, max: 5 } },
+  chessTurn: { gameId: { type: 'string', max: 64 }, version: { type: 'int' } },
+  chessDrill: { count: { type: 'int', min: 1, max: 20 }, skill: { type: 'string', max: 16, optional: true }, opening: { type: 'string', max: 24, optional: true }, cards: { type: 'bool', optional: true } },
+  chessSolved: { id: { type: 'string', max: 16 }, from: { type: 'string', max: 8 }, ok: { type: 'bool' } },
+  chessLesson: { id: { type: 'string', max: 24 } },
   emote: { gameId: { type: 'string', max: 64 }, emote: { type: 'string', max: 16 }, to: { type: 'color', optional: true } },
   abandonVote: { gameId: { type: 'string', max: 64 } },
   abandonAnswer: { gameId: { type: 'string', max: 64 }, yes: { type: 'bool' } },

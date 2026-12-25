@@ -72,7 +72,7 @@ describe('the lobby screen', () => {
     show('lobby');
     expect(document.querySelector('#lobby-name')!.textContent).toBe('Fam');
     expect(document.querySelector('#lobby-hint')!.textContent).toContain('add a bot');
-    expect(document.querySelector('.mode-opt.on')!.textContent).toContain('Classic');
+    expect(document.querySelector('#mode .mode-opt.on')!.textContent).toContain('Classic');
     expect(document.querySelector('#mode-note')!.textContent).toBe('Classic: everyone for themselves.');
     expect(document.querySelector('.action-hint')!.textContent).toBe('Waiting for 1 player to get ready');
     chip('yellow', 'Bot').click();

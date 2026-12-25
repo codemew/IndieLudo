@@ -1,6 +1,11 @@
 import { BOARD_SIZES, type BoardSize } from '../../shared/board.js';
 import { avatarFace } from '../../shared/avatars.js';
+import { ROUND_CHOICES } from '../../shared/business.js';
+import { GAME_INFO, type GameKind } from '../../shared/games.js';
+import { DEFAULT_BUSINESS_RULES, DEFAULT_SNAKES_RULES } from '../../shared/tables.js';
 import { MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, POWERS, TEAMMATE, type Color, type LobbyMember, type PublicLobby } from '../../shared/types.js';
+import { gameCards, screenOf } from '../gameArt.js';
+import { openHowToPlay } from '../howToPlay.js';
 import { POWER_INFO } from '../powerInfo.js';
 import { showError } from '../app.js';
 import { emit } from '../net.js';
@@ -40,7 +45,9 @@ export function lobbyScreen(root: HTMLElement): () => void {
     <section class="lobby-body">
       <div class="lobby-rules">
         <p class="muted center" id="lobby-hint"></p>
-        <div class="mode-switch" id="mode" role="radiogroup" aria-label="Game mode">
+        <div class="game-cards" id="game-pick" role="radiogroup" aria-label="Game">${gameCards({ radio: true, small: true })}</div>
+        <p class="game-line center"><span class="muted small" id="game-line"></span> <button class="chip" id="how">📖 How to play</button></p>
+        <div class="mode-switch" id="mode" data-for="ludo" role="radiogroup" aria-label="Game mode">
           <button class="mode-opt" data-teams="0" role="radio">🎲 Classic</button>
           <button class="mode-opt" data-teams="1" role="radio">🤝 Team-up</button>
         </div>
@@ -52,6 +59,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
           <span class="rule-box" aria-hidden="true"></span>
           <span class="rule-text"><b>Turn sharing</b><small>On your turn, use a roll on your teammate's tokens too</small></span>
         </label>
+        <div class="rules-of" data-for="ludo">
         <label class="rule-check" id="powerups-rule">
           <input type="checkbox" id="powerups" />
           <span class="rule-box" aria-hidden="true"></span>
@@ -63,6 +71,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
           <span class="rule-box" aria-hidden="true"></span>
           <span class="rule-text"><b>👑 Golden token</b><small>One token each, picked at random: out of base on any roll, and a capture only sends it back to its start square</small></span>
         </label>
+        ${ruleCheck('portals', '🌀 Portals', 'Three pairs of portals on the track: land on one and come out of the other')}
         <div class="rule-slider" id="move-time-rule">
           <label for="move-time"><b>⏱ Time to move</b><small>After a roll, to pick which token moves (rolling keeps its own time)</small></label>
           <div class="slider-row">
@@ -71,6 +80,21 @@ export function lobbyScreen(root: HTMLElement): () => void {
           </div>
           <datalist id="move-time-marks">${Array.from({ length: MOVE_SECONDS_MAX - MOVE_SECONDS_MIN + 1 }, (_, i) => `<option value="${MOVE_SECONDS_MIN + i}"></option>`).join('')}</datalist>
           <div class="slider-ticks" aria-hidden="true">${Array.from({ length: MOVE_SECONDS_MAX - MOVE_SECONDS_MIN + 1 }, (_, i) => `<span>${MOVE_SECONDS_MIN + i}</span>`).join('')}</div>
+        </div>
+        </div>
+        <div class="rules-of" data-for="snakes" hidden>
+          ${ruleCheck('surprises', '🎁 Surprise boxes', 'Rockets, banana peels, antidotes, swaps and freezes: nobody knows what is inside')}
+          ${ruleCheck('bumps', '👊 Bumps', 'Land on someone to knock them back a row')}
+          ${ruleCheck('pickDie', '🎲 Pick a die', 'Roll two dice and choose which one to use')}
+          ${ruleCheck('freshBoard', '🗺️ New board every game', 'Snakes and ladders in other places each time, instead of the classic board')}
+        </div>
+        <div class="rules-of" data-for="business" hidden>
+          <div class="mode-switch rounds-switch" id="rounds" role="radiogroup" aria-label="Length of the game">
+            <span class="switch-cap" aria-hidden="true">Rounds</span>
+            ${ROUND_CHOICES.map((n) => `<button class="mode-opt" data-rounds="${n}" role="radio" aria-label="${n ? `${n} rounds, then the richest wins` : 'No limit: the last one standing wins'}">${n || 'No limit'}</button>`).join('')}
+          </div>
+          ${ruleCheck('auctions', '🔨 Auctions', 'A square its player doesn’t buy goes to the highest bidder')}
+          ${ruleCheck('jackpot', '🏖️ Holiday jackpot', 'Taxes and fines pile up for whoever lands on Holiday')}
         </div>
       </div>
       <div class="lobby-people">
@@ -118,6 +142,12 @@ export function lobbyScreen(root: HTMLElement): () => void {
     dragging = false;
     void act('lobby:rules', { moveSeconds: Number(moveTime.value) });
   };
+  // Which game, and the other games' own rules.
+  root.querySelectorAll<HTMLButtonElement>('#game-pick .game-card').forEach((b) => (b.onclick = () => void act('lobby:game', { game: b.dataset.game })));
+  $(root, '#how').onclick = () => openHowToPlay(state.lobby?.game ?? 'ludo');
+  const checks = [...root.querySelectorAll<HTMLInputElement>('input[data-rule]')];
+  for (const c of checks) c.onchange = () => void act('lobby:rules', { [c.dataset.rule!]: c.checked });
+  root.querySelectorAll<HTMLButtonElement>('#rounds .mode-opt').forEach((b) => (b.onclick = () => void act('lobby:rules', { rounds: Number(b.dataset.rounds) })));
   root.querySelectorAll<HTMLButtonElement>('.size-opt').forEach((b) => (b.onclick = () => void act('lobby:size', { size: Number(b.dataset.size) })));
 
   const render = () => {
@@ -125,7 +155,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
     if (!lobby) return;
     if (lobby.status === 'playing') {
       // game:state follows right after and opens the board; only jump now if we already have it.
-      if (state.game?.id === lobby.gameId) go('game');
+      if (state.game?.id === lobby.gameId || state.table?.id === lobby.gameId) go(screenOf(lobby.game));
       return;
     }
     const me = state.user!.id;
@@ -138,6 +168,28 @@ export function lobbyScreen(root: HTMLElement): () => void {
       : isHost
         ? 'Tap an open seat to move or add a bot, or ⇄ to swap colours with a player.'
         : 'Tap an open seat to move, or ⇄ to swap colours with a player.';
+
+    // Which game: only its own rules are shown.
+    const game: GameKind = lobby.game ?? 'ludo';
+    root.querySelectorAll<HTMLButtonElement>('#game-pick .game-card').forEach((b) => {
+      const on = b.dataset.game === game;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+      b.disabled = !isHost;
+    });
+    $(root, '#game-line').textContent = `${GAME_INFO[game].tagline} · ⏱ ${GAME_INFO[game].minutes}`;
+    root.querySelectorAll<HTMLElement>('[data-for]').forEach((x) => (x.hidden = x.dataset.for !== game));
+    const rules: Record<string, boolean | number | undefined> = { portals: lobby.portals, ...DEFAULT_SNAKES_RULES, ...lobby.snakes, ...DEFAULT_BUSINESS_RULES, ...lobby.business };
+    for (const c of checks) {
+      c.checked = Boolean(rules[c.dataset.rule!]);
+      c.disabled = !isHost;
+    }
+    root.querySelectorAll<HTMLButtonElement>('#rounds .mode-opt').forEach((b) => {
+      const on = Number(b.dataset.rounds) === (rules.rounds ?? 0);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+      b.disabled = !isHost;
+    });
 
     // Classic or Team-up, and 4, 5 or 6 players: the host picks; everyone sees which.
     const size = lobby.size ?? 4;
@@ -170,6 +222,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
       moveTime.value = String(s);
       showMoveTime(s);
     }
+    $(root, '#mode-note').hidden = game !== 'ludo';
     $(root, '#mode-note').textContent = lobby.teams
       ? `Team-up: 2 vs 2. Diagonal partners (Red + Yellow vs Green + Blue) win together when both are home. Needs all 4 seats.${lobby.share ? " Turn sharing: a roll can move your teammate's tokens too, and a partner who is home keeps rolling for the other." : ''}`
       : size === 4
@@ -296,6 +349,11 @@ export function lobbyScreen(root: HTMLElement): () => void {
     offVoice();
     panel.destroy();
   };
+}
+
+/** An optional rule as a checkbox card; `rule` is its name in lobby:rules. */
+function ruleCheck(rule: string, title: string, text: string): string {
+  return `<label class="rule-check" id="${rule}-rule"><input type="checkbox" id="${rule}" data-rule="${rule}" /><span class="rule-box" aria-hidden="true"></span><span class="rule-text"><b>${title}</b><small>${text}</small></span></label>`;
 }
 
 function seatCard(

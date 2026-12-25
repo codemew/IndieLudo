@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Sfx } from '../../../src/client/sound.js';
 
 /** Just enough Web Audio to record what each sound effect schedules. */
 class FakeParam {
@@ -48,8 +47,6 @@ beforeAll(async () => {
   sound = await import('../../../src/client/sound.js');
 });
 
-const ALL: Sfx[] = ['dice', 'step', 'capture', 'home', 'penalty', 'turn', 'win', 'tap', 'error', 'bonus', 'safe', 'six', 'six2', 'slurp', 'firstBlood', 'wildcard', 'land', 'friendlyFire'];
-
 describe('sound effects', () => {
   it('nothing plays before the first tap unlocks audio', () => {
     sound.play('dice');
@@ -58,7 +55,7 @@ describe('sound effects', () => {
 
   it('every effect schedules sound once unlocked', () => {
     sound.unlock();
-    for (const s of ALL) {
+    for (const s of sound.ALL_SFX) {
       const before = ctx.started;
       sound.play(s);
       expect(ctx.started, s).toBeGreaterThan(before);

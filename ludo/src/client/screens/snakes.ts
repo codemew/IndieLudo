@@ -11,19 +11,11 @@ import { boxHtml } from '../board/props.js';
 import { ladderLine, snakeCurve, snakeHead, snakesBoardSvg, snakesSlices } from '../board/serpents.js';
 import { vibrate } from '../haptics.js';
 import { play, playStep } from '../sound.js';
+import { SURPRISE_INFO } from '../surpriseInfo.js';
 import { tableScreen, type Shell, type TableGame } from '../tableShell.js';
 import { $, el, esc, setHtml } from '../ui.js';
 
 type PublicSnakes = SnakesState & { serverNow: number };
-
-export const SURPRISE_INFO: Record<Surprise, { icon: string; name: string; text: string }> = {
-  rocket: { icon: '🚀', name: 'Rocket!', text: 'Up 10 squares' },
-  banana: { icon: '🍌', name: 'Banana peel!', text: 'Slips back 4 squares' },
-  antidote: { icon: '🧪', name: 'Antidote!', text: 'The next snake won’t bite' },
-  swap: { icon: '🔀', name: 'Swap!', text: 'Changes places' },
-  freeze: { icon: '❄️', name: 'Freeze!', text: 'Misses a turn' },
-  again: { icon: '🎲', name: 'Lucky roll!', text: 'Rolls again' },
-};
 
 /** Where a piece stands: on its square, or in the row of pieces waiting at the start. */
 export function snakesCell(s: Pick<SnakesState, 'seats' | 'pos'>, color: Color, n = s.pos[color] ?? 0): Cell {
@@ -84,6 +76,7 @@ function makeSnakes(sh: Shell<PublicSnakes>): TableGame<PublicSnakes, SnakesEven
   }
 
   return {
+    out: '🏳️ out',
     surrender: 'Your piece leaves the board, and the others play on.',
     sub: (s, seat: Seat) => {
       const n = s.pos[seat.color] ?? 0;

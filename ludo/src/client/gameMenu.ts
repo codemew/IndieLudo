@@ -1,6 +1,8 @@
+import type { GameKind } from '../shared/games.js';
 import type { Seat } from '../shared/types.js';
 import { showError } from './app.js';
 import { canFullscreen, enterFullscreen, isFullscreen } from './fullscreen.js';
+import { openHowToPlay } from './howToPlay.js';
 import { markLeaving } from './leaving.js';
 import { openLookSheet } from './look.js';
 import { emit } from './net.js';
@@ -12,6 +14,7 @@ import { voice } from './voice.js';
 import { voicePanel } from './voiceUi.js';
 
 export interface MenuView {
+  game: GameKind;
   gameId: string;
   finished: boolean;
   seats: Seat[];
@@ -67,6 +70,7 @@ export function openGameMenu(v: MenuView): void {
   if (state.lobby) voiceMenu(body, m.close);
   if (canFullscreen() && !isFullscreen()) item('⛶ Fullscreen', () => void enterFullscreen());
   item('🎨 Board look: 3D and themes', () => openLookSheet());
+  item('📖 How to play', () => openHowToPlay(v.game));
   item('🏠 Back to home (game keeps running)', () => go('home'));
   // The host can ask everyone playing to abandon the game.
   if (state.lobby?.hostId === state.user?.id && !v.finished && !state.abandonVote) {

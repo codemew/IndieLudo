@@ -67,7 +67,10 @@ export interface TableGame<S extends PublicTable, E extends TableEvent> {
   /** What to do now, for whoever is to act. */
   hint: (s: S) => string;
   extra?: () => [string, () => void][];
+  /** What giving up means, for the question before it. */
   surrender: string;
+  /** The card of a player who is out of the game. */
+  out: string;
   destroy?: () => void;
 }
 
@@ -263,7 +266,8 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
       callout('🏳️ Surrendered', e.color === me ? 'You gave up' : `${nameOf(e.color)} gave up`);
       await sleep(900);
     } else if (e.type === 'gameOver') {
-      play(e.ranks[0] === me ? 'win' : 'lose');
+      // Whoever won hears it on the results screen, with the confetti.
+      if (me && e.ranks[0] !== me) play('lose');
     }
   }
 
@@ -275,7 +279,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
       const color = node.dataset.color as Color;
       const seat = s.seats.find((x) => x.color === color);
       const rank = s.ranks.indexOf(color);
-      const sub = !seat ? '' : rank >= 0 ? MEDALS[rank] : s.surrendered?.includes(color) ? '🏳️ out' : !seat.connected ? 'offline' : game.sub(s, seat);
+      const sub = !seat ? '' : rank >= 0 ? MEDALS[rank] : s.surrendered?.includes(color) ? game.out : !seat.connected ? 'offline' : game.sub(s, seat);
       paintSeatChip(node, color, seat, seat ? { active: color === actor, deadline: s.deadline, serverNow: s.serverNow, sub, me: myId } : null);
       node.classList.toggle('is-out', isOut(s, color));
     }
@@ -312,7 +316,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     else if (gs.botBattle) hint = `🤖 Bot battle at full speed · ${esc(nameOf(actor))} to play`;
     else hint = seat?.controller === 'human' ? `Waiting for ${esc(nameOf(actor))}…` : `${esc(nameOf(actor))} (bot) is playing…`;
     if (!gs.finished && !me) hint = `<span class="watch-tag">👀 Watching</span> ${hint}`;
-    else if (!gs.finished && me && isOut(gs, me.color)) hint = `<span class="watch-tag">${gs.ranks.includes(me.color) ? '🏁 You are done' : '🏳️ You are out'}</span> ${hint}`;
+    else if (!gs.finished && me && isOut(gs, me.color)) hint = `<span class="watch-tag">${gs.ranks.includes(me.color) ? '🏁 You are done' : '👋 You are out'}</span> ${hint}`;
     const takeback = Boolean(me && me.controller === 'takeover' && !gs.finished);
     $(root, '#takeback').hidden = !takeback;
     $(root, '#hint').hidden = takeback;
@@ -331,6 +335,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
   $(root, '#menu').onclick = () => {
     const mine = mySeat();
     openGameMenu({
+      game: kind,
       gameId: gs!.id,
       finished: gs!.finished,
       seats: gs!.seats,

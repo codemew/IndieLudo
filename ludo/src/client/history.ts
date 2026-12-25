@@ -1,8 +1,9 @@
-import type { GameState, MatchPlayer, MatchSummary } from '../shared/types.js';
+import type { MatchPlayer, MatchSummary } from '../shared/types.js';
+import { GAME_INFO, type GameKind } from '../shared/games.js';
 import { avatarFace } from '../shared/avatars.js';
 import { api } from './api.js';
 import { go } from './router.js';
-import { awardIcon } from './screens/results.js';
+import { awardIcon, type AnyGame } from './screens/results.js';
 import { state } from './store.js';
 import { KEYS, storage } from './storage.js';
 import { esc, toast } from './ui.js';
@@ -10,12 +11,12 @@ import { esc, toast } from './ui.js';
 const PLACES = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 /** A match from the history opened on its own page (screens/match.ts). */
-export let openedMatch: (GameState & { endedAt: number }) | null = null;
+export let openedMatch: (AnyGame & { endedAt: number }) | null = null;
 
 /** Fetches a whole match and opens its page. */
 export async function openMatch(id: string): Promise<void> {
   try {
-    const { match } = await api<{ match: GameState & { endedAt: number } }>('GET', `/history/${encodeURIComponent(id)}`);
+    const { match } = await api<{ match: AnyGame & { endedAt: number } }>('GET', `/history/${encodeURIComponent(id)}`);
     openedMatch = match;
     go('match');
   } catch {
@@ -43,19 +44,27 @@ export function durationText(ms: number): string {
 
 /** The mode and rules of a match, as short tags. */
 export function matchTags(m: {
+  /** Absent: Ludo. */
+  game?: GameKind;
   board: number;
   players: number;
   teams?: boolean;
   share?: boolean;
   powerUps?: boolean;
   golden?: boolean;
+  portals?: boolean;
   botBattle?: boolean;
 }): string[] {
+  if (m.game && m.game !== 'ludo') {
+    const { icon, name } = GAME_INFO[m.game];
+    return [`${icon} ${name}`, `👥 ${m.players} players`, ...(m.botBattle ? ['🤖 Bot battle'] : [])];
+  }
   return [
     m.teams ? `🤝 Team-up${m.share ? ' · sharing' : ''}` : '🎲 Classic',
     `👥 ${m.players} players${m.board > 4 ? ` · ${m.board}-player board` : ''}`,
     ...(m.powerUps ? ['⚡ Power ups'] : []),
     ...(m.golden ? ['👑 Golden'] : []),
+    ...(m.portals ? ['🌀 Portals'] : []),
     ...(m.botBattle ? ['🤖 Bot battle'] : []),
   ];
 }

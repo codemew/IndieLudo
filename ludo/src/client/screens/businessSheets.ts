@@ -167,7 +167,7 @@ export function openTrade(sh: Shell<PublicBusiness>, with_?: Color): Sheet {
         <section><h3>You give</h3>${pickList(me, give, 'give')}</section>
         <section><h3>You get</h3>${pickList(to, want, 'want')}</section>
       </div>
-      <div class="tr-cash"><span>${CASH_STEPS.slice(0, 2).map((n) => `<button class="chip" data-cash="${n}">${rupees(n)}</button>`).join('')}</span><b>${cash > 0 ? `You add ${rupees(cash)}` : cash < 0 ? `They add ${rupees(-cash)}` : 'No money'}</b><span>${CASH_STEPS.slice(2).map((n) => `<button class="chip" data-cash="${n}">+${rupees(n)}</button>`).join('')}</span></div>
+      <div class="tr-cash"><span>${CASH_STEPS.slice(0, 2).map((n) => `<button class="chip" data-cash="${n}" aria-label="${rupees(-n)} less from you">−${-n}</button>`).join('')}</span><b>${cash > 0 ? `You add ${rupees(cash)}` : cash < 0 ? `They add ${rupees(-cash)}` : 'No money'}</b><span>${CASH_STEPS.slice(2).map((n) => `<button class="chip" data-cash="${n}" aria-label="${rupees(n)} more from you">+${n}</button>`).join('')}</span></div>
       <p class="muted small center">You give ${rupees(worth(give, Math.max(0, cash)))} worth and get ${rupees(worth(want, Math.max(0, -cash)))} worth. ${left} offer${left === 1 ? '' : 's'} left this turn.</p>`,
     );
     const send = $<HTMLButtonElement>(m.root, '.modal-actions .btn-primary');

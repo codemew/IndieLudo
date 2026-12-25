@@ -22,7 +22,7 @@ vi.mock('../../../src/client/app.js', () => ({
   setEmoteHandler: vi.fn(),
 }));
 const sounds = vi.hoisted(() => [] as string[]);
-vi.mock('../../../src/client/sound.js', () => ({ play: (s: string) => sounds.push(s), isMuted: () => false, setMuted: vi.fn(), unlock: vi.fn(), installUnlockListeners: vi.fn(), audioContext: () => null }));
+vi.mock('../../../src/client/sound.js', () => ({ play: (s: string) => sounds.push(s), playStep: () => sounds.push('step'), isMuted: () => false, setMuted: vi.fn(), unlock: vi.fn(), installUnlockListeners: vi.fn(), audioContext: () => null }));
 
 let go: typeof import('../../../src/client/router.js').go;
 let store: typeof import('../../../src/client/store.js');

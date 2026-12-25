@@ -1573,7 +1573,10 @@ button.tr-deed.on {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  flex-wrap: wrap;
+}
+.tr-cash .chip {
+  padding: 8px 9px;
+  font-size: 13px;
 }
 .tr-cash > span {
   display: flex;
@@ -1597,5 +1600,192 @@ button.tr-deed.on {
   .bc-turn {
     animation: none;
     transform: rotateY(180deg);
+  }
+}
+
+/* ---------- choosing a game (gameArt.ts) ---------- */
+
+.game-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.game-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px 11px;
+  border-radius: 20px;
+  border: 2px solid var(--border);
+  background: linear-gradient(160deg, var(--gc-a), var(--gc-b));
+  color: #fff;
+  text-align: center;
+  overflow: hidden;
+  transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+}
+.gc-ludo {
+  --gc-a: #6366f1;
+  --gc-b: #4c1d95;
+}
+.gc-snakes {
+  --gc-a: #10b981;
+  --gc-b: #065f46;
+}
+.gc-business {
+  --gc-a: #f59e0b;
+  --gc-b: #9a3412;
+}
+.game-card b {
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 850;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.game-card small {
+  font-size: 11.5px;
+  line-height: 1.25;
+  opacity: 0.92;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.game-card:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.game-card:disabled {
+  cursor: default;
+}
+.game-card[role='radio']:not(.on) {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+.game-card.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px var(--accent), 0 10px 22px -8px var(--gc-a);
+}
+.game-art {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 112px;
+  aspect-ratio: 1 / 0.86;
+  perspective: 380px;
+  container-type: inline-size;
+}
+.small .game-art {
+  max-width: 78px;
+}
+.ga-board {
+  --cell-px: 78cqw;
+  position: absolute;
+  left: 11%;
+  top: 9%;
+  width: 78cqw;
+  height: 78cqw;
+  transform-style: preserve-3d;
+  transform: rotateX(50deg) rotateZ(-24deg);
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.game-card.on .ga-board,
+.game-card:hover:not(:disabled) .ga-board {
+  transform: rotateX(46deg) rotateZ(14deg);
+}
+.ga-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9%;
+  box-shadow: -1px 1px 0 #d9bd8a, -2px 3px 0 #a57c47, -4px 6px 0 #8a6334, -10px 16px 14px rgba(0, 0, 0, 0.5);
+}
+/* What stands on it: its foot stays on the board, and it faces you. */
+.ga-up {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 25cqw;
+  height: 34cqw;
+  margin: -34cqw 0 0 -12.5cqw;
+  transform-origin: 50% 100%;
+  transform: rotateZ(24deg) rotateX(-50deg);
+  transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.game-card.on .ga-up,
+.game-card:hover:not(:disabled) .ga-up {
+  transform: rotateZ(-14deg) rotateX(-46deg);
+}
+.ga-pawn svg {
+  width: 100%;
+  height: 100%;
+}
+.ga-em {
+  display: grid;
+  place-items: end center;
+  font-size: 23cqw;
+  line-height: 1.15;
+}
+.ga-board .tower {
+  --grow: 1;
+}
+.badge-game {
+  font-weight: 750;
+}
+.gb-snakes {
+  background: color-mix(in srgb, #10b981 24%, transparent);
+}
+.gb-business {
+  background: color-mix(in srgb, #f59e0b 26%, transparent);
+}
+.mode-switch[hidden] {
+  display: none;
+}
+.game-line {
+  margin: 10px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.rounds-switch {
+  margin-top: 8px;
+}
+.switch-cap {
+  align-self: center;
+  padding: 0 4px 0 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.how-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.podium-line {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+@media (min-width: 700px) {
+  .game-card {
+    padding: 14px 10px 16px;
+  }
+  .game-card b {
+    font-size: 18px;
+  }
+  .game-card small {
+    font-size: 13px;
+  }
+  .game-art {
+    max-width: 150px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ga-board,
+  .ga-up {
+    transition: none;
   }
 }

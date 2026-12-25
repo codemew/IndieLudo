@@ -207,6 +207,7 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
   };
 
   return {
+    out: '💥 out',
     surrender: 'Everything you own goes back to the bank, and the others play on.',
     destroy: () => sheet?.close(),
     sub: (s, seat: Seat) => `<b class="cash">${rupees(s.cash[seat.color] ?? 0)}</b> <span class="deeds-n">🏘️${ownedBy(s, seat.color).length}</span>${s.jail[seat.color] ? ' 🚔' : ''}`,
@@ -480,13 +481,13 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
           main = b('roll', '🎲 Try', { id: 'roll' }) + b('fine', `Pay ${rupees(JAIL_FINE)}`, { cls: '', off: cash < JAIL_FINE }) + (s.passes[me] ? b('pass', '🎟️ Pass', { cls: '' }) : '');
         } else if (t.phase === 'buy') {
           const { price } = deedAt(s.pos[me]!)!;
-          main = b('buy', `Buy<small>${rupees(price)}</small>`, { off: cash < price }) + b('decline', s.rules.auctions ? '🔨 Auction' : 'Leave it', { cls: '' });
+          main = b('buy', `Buy<small>${rupees(price)}</small>`, { off: cash < price }) + b('decline', s.rules.auctions ? 'Auction' : 'Leave it', { cls: '' });
         } else if (t.phase === 'auction') {
           const next = nextBid(s);
           const jump = Math.ceil((next + deedAt(s.auction!.square)!.price * 0.15) / 50) * 50;
           main = b('bid', `Bid<small>${rupees(next)}</small>`, { amount: next, off: cash < next }) + b('bid', `Bid<small>${rupees(jump)}</small>`, { amount: jump, cls: 'btn-second', off: cash < jump }) + b('drop', 'Out', { cls: '' });
         } else if (t.phase === 'trade') main = b('accept', '🤝 Accept') + b('reject', 'No thanks', { cls: '' });
-        else if (t.phase === 'debt') main = b('deeds', '🏘️ Raise money') + b('bankrupt', 'Give in', { cls: 'btn-danger' });
+        else if (t.phase === 'debt') main = b('deeds', 'Raise money') + b('bankrupt', 'Give in', { cls: 'btn-danger' });
         else if (t.phase === 'manage') main = b('deeds', '🏗️ Build', {}) + b('end', 'End turn', { cls: 'btn-second', id: 'end' });
       }
       const trading = Boolean(me && !isOut(s, me) && !s.finished && (t.phase === 'roll' || t.phase === 'manage'));

@@ -110,6 +110,12 @@ const ERRORS: Record<string, string> = {
   SURRENDERED: "You've surrendered.",
   GAME_OVER: 'The game is over.',
   BAD_TOKENS: 'Pick at least one token.',
+  NOT_ENOUGH_MONEY: 'Not enough money for that.',
+  BID_TOO_LOW: 'Someone has already bid that much.',
+  TOO_MANY_OFFERS: 'No more offers this turn.',
+  EMPTY_OFFER: 'Both sides have to give something.',
+  BAD_OFFER: 'That trade is no longer possible.',
+  SLOW_DOWN: 'Easy! Wait a moment before the next one.',
 };
 
 export function errorText(code: string): string {

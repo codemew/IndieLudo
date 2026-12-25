@@ -11,6 +11,8 @@ const MAX_YAW = 32;
 const TILT_RANGE = [12, 58] as const;
 /** The board's edge sticks out this far beyond its squares (in squares) on every side; stage.css draws it. */
 const RIM = 0.24;
+/** How thick the board is, in squares: six slices (stage.css `.board-slab`). */
+const THICK = 0.54;
 /** A finger must move this far (px) before it turns the board instead of tapping it. */
 const DRAG_PX = 12;
 
@@ -46,17 +48,22 @@ export function fitBoard(w: number, h: number, cols: number, rows: number, tilt 
   const height = Math.floor(square * rows);
   const distance = Math.max(1, DISTANCE * Math.max(width, height));
   if (!tilt || !width) return { width, height, scale: 1, shift: 0, distance };
+  // From the middle of the board: up to the top of what stands at the back, down to the foot of its near edge.
+  const under = RIM * Math.cos((tilt * Math.PI) / 180) + THICK * Math.sin((tilt * Math.PI) / 180);
+  const reach = (k: number) => {
+    const p = project(width * k, height * k, tilt, distance);
+    return { up: p.far + Math.max(RIM, headroom) * square * k, down: p.near + under * square * k, wide: p.wide * (1 + (2 * RIM) / cols) };
+  };
   let lo = 0.2;
   let hi = 2;
   for (let i = 0; i < 24; i++) {
     const k = (lo + hi) / 2;
-    const p = project(width * k, height * k, tilt, distance);
-    const tall = p.near + p.far + (headroom + 2 * RIM) * square * k;
-    if (p.wide * (1 + (2 * RIM) / cols) <= w && tall <= h) lo = k;
+    const r = reach(k);
+    if (r.wide <= w && r.up + r.down <= h) lo = k;
     else hi = k;
   }
-  const p = project(width * lo, height * lo, tilt, distance);
-  return { width, height, scale: lo, shift: (p.far - p.near + headroom * square * lo) / 2, distance };
+  const r = reach(lo);
+  return { width, height, scale: lo, shift: (r.up - r.down) / 2, distance };
 }
 
 export interface StageOptions {

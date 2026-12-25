@@ -126,7 +126,7 @@ describe('the lobby screen', () => {
   it('a guest: ready up, swap colours, watch instead, leave', async () => {
     store.update({ user: { id: 2, username: 'bob' }, lobby: lobby() });
     show('lobby');
-    expect(document.querySelectorAll<HTMLButtonElement>('.mode-opt:disabled')).toHaveLength(5); // mode and seats: the host's to pick
+    expect(document.querySelectorAll<HTMLButtonElement>(':is(#mode, #size) .mode-opt:disabled')).toHaveLength(5); // mode and seats: the host's to pick
     click('.bottom-bar .btn-xl');
     await flush();
     expect(sentOf('lobby:ready')).toEqual([{ ready: true }]);

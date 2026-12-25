@@ -141,10 +141,12 @@ export class Emotes {
     const node = this.add(`<div class="emote-throw">${t.icon}${watcher ? `<small>${esc(name)}</small>` : ''}</div>`, from, FLIGHT_MS + 40);
     const dx = end.x - from.x;
     const dy = end.y - from.y;
-    // An arc towards the viewer: it grows as it comes over the board and shrinks as it lands.
+    // An arc towards the viewer: it grows as it comes over the board and shrinks as it lands. Between
+    // two cards at the top it hangs down instead, or it would leave the screen.
+    const arc = Math.min(from.y, end.y) < 190 && Math.abs(dy) < 120 ? -120 : 120;
     const frames: Keyframe[] = [0, 0.2, 0.4, 0.6, 0.8, 1].map((p) => ({
       offset: p,
-      transform: `translate(-50%, -50%) translate(${dx * p}px, ${dy * p - Math.sin(Math.PI * p) * 120}px) scale(${1 + Math.sin(Math.PI * p) * 1.7}) rotate(${p * 900}deg)`,
+      transform: `translate(-50%, -50%) translate(${dx * p}px, ${dy * p - Math.sin(Math.PI * p) * arc}px) scale(${1 + Math.sin(Math.PI * p) * 1.7}) rotate(${p * 900}deg)`,
     }));
     node.animate(frames, { duration: FLIGHT_MS, easing: 'linear', fill: 'forwards' });
     setTimeout(land, FLIGHT_MS);

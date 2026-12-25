@@ -16,8 +16,9 @@ export function sideOf(i: number): Side {
   return edgeY ? (r === 0 ? 'top' : 'bottom') : c === 0 ? 'left' : 'right';
 }
 
-/** How deep the colour band is, in squares. */
+/** How deep the colour band is, and the owner's strip on the other side, in squares. */
 const BAND = 0.22;
+const STRIP = 0.09;
 
 /** The box of a square's band, in squares. */
 function band(i: number): [x: number, y: number, w: number, h: number] {
@@ -35,7 +36,7 @@ const px = (n: number): string => (n * 100).toFixed(1);
 function nameLines(name: string, x: number, y: number, room: number, lift: boolean): string {
   const words = name.split(' ');
   const lines = words.length > 2 ? [words.slice(0, -1).join(' '), words.at(-1)!] : words;
-  const size = Math.min(18, (room * 100) / (Math.max(...lines.map((l) => l.length)) * 0.6));
+  const size = Math.min(18, (room * 100) / (Math.max(...lines.map((l) => l.length)) * 0.62));
   return lines.map((l, i) => `<text class="bz-name" x="${px(x)}" y="${(y * 100 + (i - (lift ? lines.length - 1 : 0)) * size * 0.98).toFixed(1)}" font-size="${size.toFixed(1)}">${esc(l)}</text>`).join('');
 }
 
@@ -53,6 +54,13 @@ export function businessBoardSvg(): string {
       if (side === 'left') w = 1 - BAND;
       if (side === 'right') [x, w] = [c + BAND, 1 - BAND];
     }
+    // Clear of the owner's strip along the outer edge.
+    if (deed) {
+      if (side === 'bottom') h -= STRIP;
+      if (side === 'top') [y, h] = [y + STRIP * 0.7, h - STRIP * 0.7];
+      if (side === 'left') [x, w] = [x + STRIP, w - STRIP];
+      if (side === 'right') w -= STRIP;
+    }
     const mx = x + w / 2;
     let body = `<rect class="bz-sq" x="${px(c)}" y="${px(r)}" width="100" height="100"/>`;
     if (sq.kind === 'city') {
@@ -60,12 +68,12 @@ export function businessBoardSvg(): string {
       body += `<rect class="bz-band" x="${px(bx)}" y="${px(by)}" width="${px(bw)}" height="${px(bh)}"/>`;
     }
     const corner = side === 'corner';
-    const size = corner ? 50 : sq.kind === 'city' ? 34 : 38;
-    body += `<text class="bz-icon" x="${px(mx)}" y="${(y * 100 + (corner ? 52 : size + 2)).toFixed(1)}" font-size="${size}">${sq.icon}</text>`;
+    const size = corner ? 50 : sq.kind === 'city' ? 31 : 36;
+    body += `<text class="bz-icon" x="${px(mx)}" y="${(y * 100 + (corner ? 52 : size)).toFixed(1)}" font-size="${size}">${sq.icon}</text>`;
     const foot = deed ? rupees(deed.price) : sq.kind === 'tax' ? `Pay ${rupees(sq.amount)}` : '';
-    const under = y + h - (foot ? 0.22 : 0.1);
-    body += nameLines(sq.name, mx, corner ? r + 0.72 : under, w - 0.06, !corner);
-    if (foot) body += `<text class="bz-price" x="${px(mx)}" y="${((y + h) * 100 - 6).toFixed(1)}" font-size="${foot.length > 7 ? 13 : 15.5}">${foot}</text>`;
+    const under = y + h - (foot ? 0.19 : 0.1);
+    body += nameLines(sq.name, mx, corner ? r + 0.72 : under, w - 0.03, !corner);
+    if (foot) body += `<text class="bz-price" x="${px(mx)}" y="${((y + h) * 100 - 4).toFixed(1)}" font-size="${foot.length > 7 ? 13 : 15.5}">${foot}</text>`;
     out += `<g class="bz-tile k-${sq.kind}${sq.kind === 'city' ? ` g-${sq.group}` : ''}" data-sq="${i}">${body}</g>`;
   });
   return `<svg class="board-svg town-svg" viewBox="0 0 ${BOARD_COLS * 100} ${BOARD_ROWS * 100}" aria-hidden="true">
@@ -91,7 +99,7 @@ export function housesHtml(i: number, level: number): string {
 /** The strip along a square's outer edge that says whose it is. */
 export function ownStyle(i: number): string {
   const [c, r] = squareCell(i);
-  const t = 0.1;
+  const t = STRIP;
   const side = sideOf(i);
   const [x, y, w, h] = side === 'bottom' ? [c, r + 1 - t, 1, t] : side === 'top' ? [c, r, 1, t] : side === 'left' ? [c, r, t, 1] : [c + 1 - t, r, t, 1];
   return `left:${((x / BOARD_COLS) * 100).toFixed(3)}%;top:${((y / BOARD_ROWS) * 100).toFixed(3)}%;width:${((w / BOARD_COLS) * 100).toFixed(3)}%;height:${((h / BOARD_ROWS) * 100).toFixed(3)}%`;

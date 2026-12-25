@@ -1,0 +1,219 @@
+/**
+ * Browser tests for v5.0: choosing a game, Snakes & Ladders and Business on their 3D boards, the
+ * board themes, and reactions. The dice are scripted. Run with `npm run test:e2e`.
+ */
+import type { Page } from 'puppeteer-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { BusinessState } from '../src/shared/business.js';
+import { SQUARES } from '../src/shared/businessBoard.js';
+import type { SnakesState } from '../src/shared/snakes.js';
+import { BUILT, CHROME, setup, shot, sleep, tap, until } from './helpers.js';
+
+const text = (p: Page, sel: string) => p.$eval(sel, (e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim());
+/** The middle of an element on the screen. */
+const mid = (p: Page, sel: string) =>
+  p.$eval(sel, (e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+/** The board with everything standing on it, and the cards and buttons round it: all in the window, nothing scrolls. */
+const fits = (p: Page) =>
+  p.evaluate(() => {
+    const box = (s: string) => [...document.querySelectorAll(s)].filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.getBoundingClientRect());
+    const seen = [...box('.board-slab'), ...box('.pchip'), ...box('.dock .btn'), ...box('.game-top')];
+    return {
+      inside: seen.every((r) => r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1),
+      scroll: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+const SHAPES = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'fold-cover', width: 416, height: 657 },
+  { name: 'fold-inner', width: 840, height: 1000 },
+  { name: 'landscape', width: 1113, height: 730 },
+];
+
+describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', () => {
+  let t: Awaited<ReturnType<typeof setup>>;
+  let alice: Page;
+  let bob: Page;
+  const lobby = () => t.server.ctx.lobbies.all()[0];
+  const table = <S>() => t.server.ctx.tables.get(lobby().gameId!) as unknown as S;
+  /** The animation is over and it is this player's turn. */
+  const myTurn = (p: Page, sel = '#roll:not(:disabled)') => p.waitForSelector(sel, { timeout: 25_000 });
+  /** Back to the lobby: everyone agrees to drop the game. */
+  const drop = async () => {
+    const id = lobby().gameId!;
+    const voters = table<SnakesState>().seats.filter((s) => s.userId !== null).map((s) => ({ userId: s.userId!, username: s.username }));
+    t.server.ctx.votes.start(id, voters[0], voters);
+    for (const v of voters.slice(1)) t.server.ctx.votes.answer(id, v.userId, true);
+    await Promise.all([alice, bob].map((p) => p.waitForSelector('.screen-lobby', { timeout: 10_000 })));
+    await sleep(300);
+  };
+  const start = async (screen: string) => {
+    await tap(bob, '.bottom-bar .btn');
+    await alice.waitForSelector('#start:not(:disabled)', { timeout: 10_000 });
+    await tap(alice, '#start');
+    await Promise.all([alice, bob].map((p) => p.waitForSelector(screen)));
+    await sleep(400);
+  };
+
+  beforeAll(async () => {
+    t = await setup();
+    [alice, bob] = await t.lobby(['alice', 'bob']);
+  });
+  afterAll(() => t?.close());
+
+  it('the home screen offers the three games, and a new lobby starts with the one tapped', async () => {
+    const carol = await t.phone('carol');
+    expect(await carol.$$eval('#games .game-card b', (bs) => bs.map((b) => b.textContent))).toEqual(['Ludo', 'Snakes & Ladders', 'Business']);
+    await tap(carol, '#games [data-game=business]');
+    await carol.waitForSelector('.modal [name=name]');
+    expect(await carol.$eval('.modal .game-card.on', (b) => (b as HTMLElement).dataset.game)).toBe('business');
+    await shot(carol, 'games-home');
+    await carol.close();
+  });
+
+  it('the lobby: the host picks the game, everyone sees it and its own rules', async () => {
+    await tap(alice, '#game-pick [data-game=snakes]');
+    await until('bob sees it', async () => (await bob.$('#game-pick [data-game=snakes].on')) !== null);
+    const shown = (p: Page) => p.$$eval('.rules-of', (rs) => rs.filter((r) => !(r as HTMLElement).hidden).map((r) => (r as HTMLElement).dataset.for));
+    expect(await shown(alice)).toEqual(['snakes']);
+    expect(await shown(bob)).toEqual(['snakes']);
+    expect(await bob.$eval('#game-pick [data-game=business]', (b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    await tap(alice, '#surprises');
+    await until('the rule is off', () => lobby().snakes?.surprises === false);
+    await shot(alice, 'games-lobby');
+  });
+
+  it('Snakes & Ladders: a ladder up, a snake down, and nothing but the board moves the pieces', async () => {
+    await start('.screen-snakes');
+    await myTurn(alice);
+    for (const v of SHAPES) {
+      await alice.setViewport({ width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await sleep(400);
+      expect(await fits(alice), v.name).toEqual({ inside: true, scroll: false });
+      await shot(alice, `snakes-${v.name}`);
+    }
+    await alice.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await sleep(300);
+    const before = await mid(alice, '.token.t-red .tok-body');
+    t.dice.push(2);
+    await tap(alice, '#roll');
+    await myTurn(bob);
+    // 2 is the foot of the ladder to 38: up the board, on both phones.
+    expect(table<SnakesState>().pos.red).toBe(38);
+    await until('alice’s phone caught up', async () => (await text(alice, '.pchip[data-color=red] .at-sq')) === '38');
+    expect((await mid(alice, '.token.t-red .tok-body')).y).toBeLessThan(before.y - 80);
+    expect(await text(bob, '.pchip[data-color=red] .at-sq')).toBe('38');
+    // And bob onto a snake's head.
+    table<SnakesState>().pos.green = 14;
+    t.dice.push(2);
+    await tap(bob, '#roll');
+    await myTurn(alice);
+    expect(table<SnakesState>().pos.green).toBe(6);
+    await shot(alice, 'snakes-play');
+    expect(t.errors).toEqual([]);
+  });
+
+  it('reactions: seen by the others, over the whole screen; a throw lands on a card', async () => {
+    const layer = await alice.$eval('.emote-layer', (e) => ({ w: e.clientWidth, h: e.clientHeight }));
+    expect(layer).toEqual({ w: 390, h: 844 });
+    await tap(bob, '#emote');
+    await tap(bob, '.emote-tray .emote-btn:not(.throw)');
+    await alice.waitForSelector('.emote-pop', { timeout: 5000 });
+    await sleep(500);
+    const at = await mid(alice, '.emote-pop');
+    expect(at.x > 0 && at.x < 390 && at.y > 0 && at.y < 844).toBe(true);
+    await sleep(1200); // the server spaces them out
+    await tap(bob, '#emote');
+    await tap(bob, '.emote-tray .throw');
+    await alice.waitForSelector('.emote-splat', { timeout: 5000 });
+    const card = await mid(alice, '.pchip[data-color=red]');
+    expect(Math.abs((await mid(alice, '.emote-splat')).y - card.y)).toBeLessThan(40);
+  });
+
+  it('the look: a theme and the flat board change it at once, and are remembered', async () => {
+    await tap(alice, '#menu');
+    await alice.waitForSelector('.menu-item');
+    await alice.evaluate(() => [...document.querySelectorAll<HTMLElement>('.menu-item')].find((b) => b.innerText.includes('Board look'))!.click());
+    await tap(alice, '[data-theme-id=midnight]');
+    await tap(alice, '[data-view=flat]');
+    const look = () => alice.evaluate(() => ({ night: document.querySelector('[data-look=midnight] .board') !== null || document.querySelector('.board-wrap[data-look=midnight], .screen-table[data-look=midnight]') !== null, flat: document.querySelector('.wrap-3d') === null }));
+    expect(await look()).toEqual({ night: true, flat: true });
+    await alice.reload({ waitUntil: 'networkidle0' });
+    await tap(alice, '#play').catch(() => {});
+    await alice.waitForSelector('.screen-snakes', { timeout: 15_000 });
+    await sleep(400);
+    expect(await look()).toEqual({ night: true, flat: true });
+    expect(await fits(alice)).toEqual({ inside: true, scroll: false });
+    await shot(alice, 'snakes-flat');
+    await drop();
+  });
+
+  it('Business: buying a city, paying rent on it, and the property sheet', async () => {
+    await tap(alice, '#game-pick [data-game=business]');
+    await until('bob sees it', async () => (await bob.$('#game-pick [data-game=business].on')) !== null);
+    await start('.screen-business');
+    await myTurn(bob, '#hint');
+    const first = table<BusinessState>().turn.seat === 0 ? [alice, bob] : [bob, alice];
+    await myTurn(first[0]);
+    for (const v of SHAPES) {
+      await bob.setViewport({ width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await sleep(400);
+      expect(await fits(bob), v.name).toEqual({ inside: true, scroll: false });
+      await shot(bob, `business-${v.name}`);
+    }
+    await bob.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const city = SQUARES.findIndex((s, i) => i >= 3 && s.kind === 'city');
+    const dice = [city - 1 > 6 ? 6 : city - 1, city - (city - 1 > 6 ? 6 : city - 1)];
+    t.dice.push(...dice);
+    await tap(first[0], '#roll');
+    await myTurn(first[0], '[data-act=buy]:not(:disabled)');
+    expect(await text(first[0], '.bz-panel')).toContain(SQUARES[city].name);
+    await shot(first[0], 'business-buy');
+    await tap(first[0], '[data-act=buy]');
+    await myTurn(first[1]);
+    const owner = table<BusinessState>().owner[city]!;
+    expect(owner).toBe(first[0] === alice ? 'red' : 'green');
+    const cash = table<BusinessState>().cash[owner]!;
+    t.dice.push(...dice);
+    await tap(first[1], '#roll');
+    await myTurn(first[0]);
+    expect(table<BusinessState>().cash[owner]).toBeGreaterThan(cash);
+    await tap(first[1], '#deeds');
+    await first[1].waitForSelector('.props-sheet');
+    await first[1].$eval(`.who-btn[data-tab=${owner}]`, (b) => (b as HTMLElement).click());
+    expect(await text(first[1], '.prop-list')).toContain(SQUARES[city].name);
+    await shot(first[1], 'business-deeds');
+    expect(t.errors).toEqual([]);
+  });
+
+  it('the end: the results of a Business game, and the match in the history', async () => {
+    await bob.keyboard.press('Escape'); // the property sheet, if it is still open
+    await sleep(400);
+    const pick = (label: string) => bob.evaluate((l) => [...document.querySelectorAll<HTMLElement>('.modal-backdrop:not(.out) button')].find((b) => b.innerText.includes(l))!.click(), label);
+    await tap(bob, '#menu');
+    await bob.waitForSelector('.menu-item');
+    await pick('Surrender');
+    await sleep(400);
+    await pick('Surrender');
+    await Promise.all([alice, bob].map((p) => p.waitForSelector('.screen-results', { timeout: 20_000 })));
+    await sleep(700);
+    const page = await text(alice, '.screen-results');
+    expect(page).toContain('alice');
+    expect(page).not.toMatch(/undefined|NaN/);
+    await shot(alice, 'business-results');
+    await tap(alice, '#home');
+    await tap(alice, '#tab-history');
+    await alice.waitForSelector('.match-card');
+    expect(await text(alice, '.match-card')).toMatch(/Business.*2 players/);
+    await tap(alice, '.match-card .match-open');
+    await alice.waitForSelector('.screen-match .podium-row');
+    expect(await alice.$eval('.screen-match h2', (x) => x.textContent)).toBe('You won');
+    expect(await text(alice, '.screen-match')).not.toMatch(/undefined|NaN/);
+    await sleep(600);
+    await shot(alice, 'business-match');
+    expect(t.errors).toEqual([]);
+  });
+});

@@ -117,6 +117,8 @@ export function gameScreen(root: HTMLElement): () => void {
     cls: `board-${geo.n}`,
     style: `--yard:${yardSize(geo)}`,
     outline: boardOutline(geo),
+    // A pawn on the far row, crown and all, stands this far over the board's edge.
+    headroom: 0.85,
     html: `
       ${boardSvg(geo)}
       <div class="portal-layer" id="portals">${renderPortals(geo, gs.portals ?? [])}</div>
@@ -1305,7 +1307,7 @@ export function gameScreen(root: HTMLElement): () => void {
       const spare = respawnable(gs!, mine.color).length;
       if (spare) extra.push([`🃏 Wildcard entry (${spare} at home)`, () => openWildcard()]);
     }
-    openGameMenu({ gameId: gs!.id, finished: gs!.finished, seats: gs!.seats, mine, extra, surrender: mine ? surrenderText(mine) : null });
+    openGameMenu({ game: 'ludo', gameId: gs!.id, finished: gs!.finished, seats: gs!.seats, mine, extra, surrender: mine ? surrenderText(mine) : null });
   }
 
   /** What giving up would mean for me now; null when I already gave up or have all four home. */

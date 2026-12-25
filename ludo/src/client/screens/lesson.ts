@@ -171,16 +171,10 @@ export function lessonScreen(root: HTMLElement, params?: Record<string, unknown>
       ...(classic ? [{ tone: 'info' as const, title: '🏛️ A classic game to go with it', text: `${classic.title}: ${classic.white} against ${classic.black}, ${classic.where}.` }] : []),
     ]);
     f.buttons([
-      ...(after ? [{ id: 'after', label: `Next: ${after.title}`, onClick: () => reopen(after.id) }] : []),
+      ...(after ? [{ id: 'after', label: `Next: ${after.title}`, onClick: () => go('lesson', { id: after.id }, true) }] : []),
       ...(classic ? [{ id: 'classic', label: '🏛️ Look at the game', kind: 'ghost' as const, onClick: () => go('classic', { id: classic.id }) }] : []),
       { id: 'home', label: 'Back to school', kind: 'ghost' as const, onClick: () => go('school') },
     ]);
-  }
-
-  /** The same screen again with another lesson (the router keeps a screen that is showing already). */
-  function reopen(id: string): void {
-    go('school');
-    go('lesson', { id });
   }
 
   show();

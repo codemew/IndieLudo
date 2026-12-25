@@ -49,7 +49,7 @@ describe('traps', () => {
       return problems;
     };
     // A short look first; what it disputes gets a long one, which decides.
-    const disputed: typeof TRAPS = [];
+    const disputed: (typeof TRAPS)[number][] = [];
     await each(TRAPS, async (t) => void ((await check(t, NODES * 2)).length && disputed.push(t)));
     const problems: string[] = [];
     await each(disputed, async (t) => void problems.push(...(await check(t, 900_000))));

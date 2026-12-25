@@ -1,6 +1,6 @@
-import { materialOf, moveFrom, parseFen, play as playMove, sanOf, type Side } from '../../shared/chess/rules.js';
+import { materialOf, moveFrom, parseFen, play as playMove, sanOf, toFen, type Side } from '../../shared/chess/rules.js';
 import { takenBy } from '../../shared/chess/duel.js';
-import { lessonOf } from '../../shared/chess/lessons.js';
+import { lessonOf, positionOf } from '../../shared/chess/lessons.js';
 import { openingOf } from '../../shared/chess/openings.js';
 import { HELPS, VERDICT_INFO, type CoachNote, type Report, type TrainingView } from '../../shared/chess/school.js';
 import { skillOf } from '../../shared/chess/skills.js';
@@ -27,7 +27,7 @@ export async function startTraining(req: object): Promise<boolean> {
     return false;
   }
   update({ training: r.data });
-  go('training');
+  go('training', undefined, true);
   return true;
 }
 
@@ -36,7 +36,7 @@ export async function openTraining(gameId: string): Promise<void> {
   const r = await emit<TrainingView>('chess:open', { gameId });
   if (!r.ok || !r.data) return showError(r.ok ? 'INTERNAL' : r.error);
   update({ training: r.data });
-  go('training');
+  go('training', undefined, true);
 }
 
 const END: Record<string, readonly [string, string]> = {
@@ -233,9 +233,7 @@ export function trainingScreen(root: HTMLElement): () => void {
   }
   async function nextTrap(): Promise<void> {
     const next = state.school?.traps.find((t) => !t.learned && t.id !== purpose?.id);
-    if (!next) return go('school');
-    update({ training: null });
-    go('school', { tab: 'traps' });
+    if (!next || !(await startTraining({ trap: next.id }))) go('school', { tab: 'traps' });
   }
 
   // ---------- afterwards ----------
@@ -260,7 +258,7 @@ export function trainingScreen(root: HTMLElement): () => void {
     f.talk.querySelectorAll<HTMLElement>('[data-ply]').forEach((b) => (b.onclick = () => seek(Number(b.dataset.ply))));
     f.buttons(
       purpose?.kind === 'lesson'
-        ? [{ id: 'on', label: result.score === 1 ? 'Back to the lesson' : '↻ Once more', onClick: () => (result.score === 1 ? go('lesson', { id: purpose.id, after: true }) : void startTraining({ lesson: purpose.id, step: lessonOf(purpose.id)!.steps.findIndex((s) => s.kind === 'play') })) }, { id: 'look', label: '🔍 Look back', onClick: () => seek(firstMoment(view)) }]
+        ? [{ id: 'on', label: result.score === 1 ? 'Back to the lesson' : '↻ Once more', onClick: () => (result.score === 1 ? go('lesson', { id: purpose.id, after: true }) : void startTraining({ lesson: purpose.id, step: lessonOf(purpose.id)!.steps.findIndex((s) => s.kind === 'play' && toFen(positionOf(s.at)) === view.start) })) }, { id: 'look', label: '🔍 Look back', onClick: () => seek(firstMoment(view)) }]
         : [{ id: 'look', label: '🔍 Look back', onClick: () => seek(firstMoment(view)) }, { id: 'more', label: '♟️ Play again', kind: 'ghost', onClick: () => void startTraining({ style: view.style, side: view.you === 'w' ? 'b' : 'w' }) }],
     );
   }

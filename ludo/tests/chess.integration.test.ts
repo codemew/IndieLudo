@@ -37,7 +37,7 @@ describe('the chess school over the socket', () => {
     expect(await c.emit<SchoolHome>('chess:level', { level: 1 })).toMatchObject({ ok: true, data: { rating: 700 } });
     const started = await c.emit<TrainingView>('chess:start', { style: 'chick', strength: 400, side: 'w', help: 'full' });
     expect(started).toMatchObject({ ok: true, data: { you: 'w', phase: 'you' } });
-    const { id } = started.data!;
+    const { id } = (started as { data: TrainingView }).data;
     expect(await c.emit('chess:open', { gameId: id })).toMatchObject({ ok: true, data: { id } });
     await until(() => views.length > 0);
     // A queen thrown away on a guarded pawn: the real engine and the teacher agree on what that is.
@@ -59,9 +59,9 @@ describe('the chess school over the socket', () => {
     await until(() => Boolean(last().hint));
     expect(await c.emit('chess:talk', { help: 'some' })).toEqual({ ok: true });
     expect(await c.emit('chess:resign', { gameId: id })).toEqual({ ok: true });
-    const drills = await c.emit<Drill[]>('chess:drill', { skill: 'fork', count: 3 });
-    expect(drills.data).toHaveLength(3);
-    expect(await c.emit('chess:solved', { id: drills.data![0].id, from: 'puzzle', ok: true })).toMatchObject({ ok: true });
+    const drills = ((await c.emit('chess:drill', { skill: 'fork', count: 3 })) as { data: Drill[] }).data;
+    expect(drills).toHaveLength(3);
+    expect(await c.emit('chess:solved', { id: drills[0].id, from: 'puzzle', ok: true })).toMatchObject({ ok: true });
     expect(await c.emit('chess:lesson', { id: 'fork' })).toEqual({ ok: true });
     expect(await c.emit('chess:lesson', { id: 'nothing' })).toEqual({ ok: false, error: 'NOT_FOUND' });
     // Somebody else's game is not to be seen.

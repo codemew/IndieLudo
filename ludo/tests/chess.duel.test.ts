@@ -211,10 +211,10 @@ describe('on the server', () => {
     t.act(2, intent(s, 'offer'));
     t.act(1, intent(s, 'accept'));
     const h = new MatchHistory(db);
-    const [m] = h.list(1).matches;
+    const [m] = h.list({ userId: 1 }).matches;
     expect(m).toMatchObject({ game: 'chess', draw: true });
     expect(m.players.some((p) => p.won)).toBe(false);
-    expect(h.get(m.id, 1)).toMatchObject({ kind: 'chess', end: { how: 'agreed' } });
+    expect(h.get(m.id)).toMatchObject({ kind: 'chess', end: { how: 'agreed' } });
   });
 });
 

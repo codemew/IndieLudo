@@ -7,6 +7,12 @@ import { state, subscribe } from './store.js';
 export const MUSIC_VOLUME = 0.1;
 /** Each repeat fades in over the end of the one before, this many seconds. */
 export const CROSSFADE_S = 4;
+/**
+ * How long the tune is (28 bars at 120 beats a minute, scripts/lobby-tune.mts). Some browsers leave the
+ * mp3 format's padding on the decoded sound, a few hundredths of a second: counted from this instead,
+ * each repeat comes in on the beat.
+ */
+export const TUNE_S = 56;
 /** Leaving the lobby fades the music out over this long. */
 const STOP_FADE_S = 1;
 
@@ -157,7 +163,7 @@ export class LobbyMusic {
   private scheduleRepeat(ctx: AudioContext): void {
     const last = this.voices.at(-1);
     if (!last || !this.buffer) return;
-    const crossAt = last.at + this.buffer.duration - CROSSFADE_S;
+    const crossAt = last.at + Math.min(TUNE_S, this.buffer.duration) - CROSSFADE_S;
     this.deps.clearTimeout(this.timer);
     // Set up a moment ahead, so the repeat starts on the audio clock exactly on time.
     this.timer = this.deps.setTimeout(

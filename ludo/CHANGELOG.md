@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.0
+
+### Changed
+- **New lobby music.** A bright, bouncy tune in the style of old game consoles, written for this app: no samples, no existing melody, nothing to license. It is as loud as the old track and a third smaller to load, and each repeat now comes in on the beat. The score is in the repository (`scripts/lobby-tune.mts`, `lobby.mid`).
+
 ## 6.1.0
 
 ### Changed

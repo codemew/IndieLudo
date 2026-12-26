@@ -22,6 +22,7 @@ import { snakesScreen } from './screens/snakes.js';
 import { splashScreen } from './screens/splash.js';
 import { installUnlockListeners } from './sound.js';
 import { startLobbyMusic } from './lobbyMusic.js';
+import { state } from './store.js';
 import { installTalkUi } from './talkUi.js';
 import { installWakeLock } from './wakelock.js';
 
@@ -35,19 +36,20 @@ register('game', gameScreen);
 register('snakes', snakesScreen);
 register('business', businessScreen);
 register('chess', chessScreen);
-// The chess school with its books is as big as all the rest together: loaded when someone goes there.
-register('school', later(() => import('./screens/school.js').then((m) => m.schoolScreen)));
-register('training', later(() => import('./screens/training.js').then((m) => m.trainingScreen)));
-register('lesson', later(() => import('./screens/lesson.js').then((m) => m.lessonScreen)));
-register('drill', later(() => import('./screens/drill.js').then((m) => m.drillScreen)));
-register('classic', later(() => import('./screens/classic.js').then((m) => m.classicScreen)));
+// The chess school is for admins only. With its books it is as big as all the rest together, so it is loaded when one of them goes there.
+register('school', forAdmins(() => import('./screens/school.js').then((m) => m.schoolScreen)));
+register('training', forAdmins(() => import('./screens/training.js').then((m) => m.trainingScreen)));
+register('lesson', forAdmins(() => import('./screens/lesson.js').then((m) => m.lessonScreen)));
+register('drill', forAdmins(() => import('./screens/drill.js').then((m) => m.drillScreen)));
+register('classic', forAdmins(() => import('./screens/classic.js').then((m) => m.classicScreen)));
 register('results', resultsScreen);
 register('match', matchScreen);
 register('admin', adminScreen);
 
-/** A screen whose code comes when it is first shown. */
-function later(load: () => Promise<ScreenFn>): ScreenFn {
+/** A screen for admins, whose code comes when it is first shown. (The server refuses everyone else anyway.) */
+function forAdmins(load: () => Promise<ScreenFn>): ScreenFn {
   return (root, params) => {
+    if (!state.isAdmin) return void queueMicrotask(() => go('home'));
     let gone = false;
     let cleanup: (() => void) | void;
     root.innerHTML = '<div class="empty"><span class="spinner"></span></div>';

@@ -359,35 +359,42 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       if (!emotes.take()) throw new AppError('SLOW_DOWN', 429);
       io.to(rooms.game(p.gameId)).emit('game:emote', { gameId: p.gameId, from: userId, name: me().username, color: seat?.color ?? null, emote: p.emote, ...(p.to && { to: p.to }) });
     });
-    // ---- The chess school: a player's own training games, seen by nobody else ----
+    // ---- The chess school: training games against the computer, for admins only, each their own ----
+    /** Nobody else sees it on their phone, so a request from them is no accident. */
+    const school = <E extends keyof ClientToServer>(event: E, schema: Schema | null, handler: (payload: any) => Ack | void | Promise<Ack | void>) =>
+      on(event, schema, (p) => {
+        if (ctx.sessions.get(sessionId)?.is_admin === 1) return handler(p);
+        log(`[anticheat] user ${userId} tried ${event} without being an admin`);
+        return { ok: false, error: 'FORBIDDEN' };
+      });
     /** Nobody asks the teacher (or a strong opponent) about the game they are playing against a person. */
     const noHelpNow = () => {
       const game = ctx.tables.get(ctx.lobbies.forUser(userId)?.gameId ?? '');
       if (game?.kind === 'chess' && !game.finished && game.seats.some((s) => s.userId === userId) && game.seats.every((s) => s.userId !== null)) throw new AppError('PLAYING_A_PERSON', 409);
     };
-    on('chess:home', SCHEMAS.empty, () => ({ ok: true, data: ctx.school.home(userId) }));
-    on('chess:level', SCHEMAS.chessLevel, (p) => ({ ok: true, data: ctx.school.setLevel(userId, p.level) }));
-    on('chess:talk', SCHEMAS.chessTalk, (p) => void ctx.school.setHelp(userId, p.help));
-    on('chess:start', SCHEMAS.chessStart, (p) => {
+    school('chess:home', SCHEMAS.empty, () => ({ ok: true, data: ctx.school.home(userId) }));
+    school('chess:level', SCHEMAS.chessLevel, (p) => ({ ok: true, data: ctx.school.setLevel(userId, p.level) }));
+    school('chess:talk', SCHEMAS.chessTalk, (p) => void ctx.school.setHelp(userId, p.help));
+    school('chess:start', SCHEMAS.chessStart, (p) => {
       noHelpNow();
       return { ok: true, data: ctx.school.start(userId, p) };
     });
-    on('chess:open', SCHEMAS.gameRef, (p) => ({ ok: true, data: ctx.school.open(userId, p.gameId) }));
+    school('chess:open', SCHEMAS.gameRef, (p) => ({ ok: true, data: ctx.school.open(userId, p.gameId) }));
     // Answered when the move is on the board; judging it and the computer's move follow as `chess:game`.
-    on('chess:move', SCHEMAS.chessMove, (p) => {
+    school('chess:move', SCHEMAS.chessMove, (p) => {
       noHelpNow();
       void ctx.school.move(userId, p);
     });
-    on('chess:again', SCHEMAS.chessTurn, (p) => void ctx.school.again(userId, p));
-    on('chess:keep', SCHEMAS.chessTurn, (p) => void ctx.school.keep(userId, p));
-    on('chess:hint', SCHEMAS.chessTurn, (p) => {
+    school('chess:again', SCHEMAS.chessTurn, (p) => void ctx.school.again(userId, p));
+    school('chess:keep', SCHEMAS.chessTurn, (p) => void ctx.school.keep(userId, p));
+    school('chess:hint', SCHEMAS.chessTurn, (p) => {
       noHelpNow();
       return ctx.school.help(userId, p);
     });
-    on('chess:resign', SCHEMAS.gameRef, (p) => void ctx.school.resign(userId, p.gameId));
-    on('chess:drill', SCHEMAS.chessDrill, (p) => ({ ok: true, data: ctx.school.drill(userId, p) }));
-    on('chess:solved', SCHEMAS.chessSolved, (p) => ({ ok: true, data: ctx.school.solved(userId, p) }));
-    on('chess:lesson', SCHEMAS.chessLesson, (p) => void ctx.school.lessonDone(userId, p.id));
+    school('chess:resign', SCHEMAS.gameRef, (p) => void ctx.school.resign(userId, p.gameId));
+    school('chess:drill', SCHEMAS.chessDrill, (p) => ({ ok: true, data: ctx.school.drill(userId, p) }));
+    school('chess:solved', SCHEMAS.chessSolved, (p) => ({ ok: true, data: ctx.school.solved(userId, p) }));
+    school('chess:lesson', SCHEMAS.chessLesson, (p) => void ctx.school.lessonDone(userId, p.id));
 
     on('game:respawn', null, (p) => ctx.games.respawn(userId, p));
 

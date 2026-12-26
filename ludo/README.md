@@ -5,7 +5,7 @@ Four realtime board games for phones, played in the browser on a 2D or a 3D boar
 - **🎲 Ludo**, with 4, 5 or 6 players, Team-up, power ups, golden tokens and portals ([rules](#rules))
 - **🐍 Snakes & Ladders**, with surprise boxes, bumps and a choice of dice ([rules](#snakes--ladders))
 - **🏙️ Business**, a property game round the cities of India: buy, build, trade, auction, and bankrupt your friends ([rules](#business))
-- **♟️ Chess**, for two with clocks, or alone in the **chess school**: a computer opponent with a teacher beside you who explains, asks, and remembers what you still have to learn ([more](#chess))
+- **♟️ Chess**, for two with clocks; and for admins the **chess school**: a computer opponent with a teacher beside you who explains, asks, and remembers what you still have to learn ([more](#chess))
 
 The server is the authority for everything: it rolls every die with Node's `crypto`, checks every move and runs every timer and bot. Phones only send what their player wants to do, such as "roll", "move die *n* with token *t*" or "buy".
 
@@ -113,7 +113,7 @@ npm run typecheck
    - **Changing it later:** tap your name tag at the top of the home screen (or ⋯ → Edit my profile). Your seat in the lobby, and in a game in progress, shows the new name to everyone at once.
    - **Avatars:** the same profile screen has 36 animals and pets to pick from (or none, to keep the first letter of your name). Your pick shows on the home screen and above your seat in the lobby, on your player card in the game and on the results podium, on every phone, and changes there the moment you save it. Bots keep the 🤖.
 4. **Lobby:**
-   - **Which game:** the home screen shows the four games; tap one, or **＋ Create lobby**, and pick it in the dialog. In the lobby the host can still change it: only that game's own rules are shown, **📖 How to play** explains it in a few lines, and choosing another game asks everyone to tap ready again. Chess first asks whether you want to **learn against the computer** (no lobby and no password) or **play a friend**. The lobby list says which game each lobby plays. Seats, bots, watching, bot battles, voice chat, reactions and the abandon vote work the same in all of them.
+   - **Which game:** the home screen shows the four games; tap one, or **＋ Create lobby**, and pick it in the dialog. In the lobby the host can still change it: only that game's own rules are shown, **📖 How to play** explains it in a few lines, and choosing another game asks everyone to tap ready again. The lobby list says which game each lobby plays. Seats, bots, watching, bot battles, voice chat, reactions and the abandon vote work the same in all of them.
    - Creating a lobby needs the creation password (`lobbyCreatePassword` from `config.json`, or one an admin set in the panel) and a lobby password of the creator's choosing. Friends join with that lobby password.
      - **Asked once per account:** after one correct entry the server remembers the account, and from then on it creates lobbies without the creation password, on any phone (the dialog says *✓ You can create lobbies without the creation password*). A new creation password (set in the admin panel, or changed in `config.json` while the server is down) forgets every remembered account, and an admin can forget one; the dialog then asks for it again.
    - **Home without leaving:** **‹** in the lobby goes to the home screen and keeps your seat. The home screen shows *You're in · your place is kept* with the lobby's name; tap it to go back. **🚪 Leave lobby** (under the seats) leaves for good. Joining or creating another lobby from the home screen leaves the one you are in, and its dialog says so.
@@ -276,7 +276,7 @@ Tap any square to read its deed, and **🏘️** for everyone's property and the
 
 ## Chess
 
-Tap ♟️ Chess on the home screen and choose: learn against the computer, or play a friend.
+Tap ♟️ Chess on the home screen to open a lobby and play a friend. An **admin** (logged in with the admin password) is asked first: learn against the computer, or play a friend.
 
 ### With a friend
 
@@ -290,9 +290,11 @@ A lobby for two, White and Black, with the usual voice chat, reactions and spect
 - All the rules: castling, en passant, promotion (you pick the piece), stalemate, threefold repetition, fifty moves, and not enough left to mate.
 - **🤝 Offer a draw** at any time; the other player accepts, refuses, or simply plays on.
 - **The clock runs whether you are connected or not**, and nobody plays for you. An empty clock loses, unless the other side couldn't mate any more. Leaving the game is giving up. After a server restart the time in between is given back.
-- **No help of any kind.** Hints, tips and the teacher exist only against the computer.
+- **No help of any kind.** There are no hints and no tips in a game between people.
 
-### The chess school
+### The chess school (admins only)
+
+**Only admins have it.** Other players don't see it anywhere, and the server refuses it to them (`FORBIDDEN`, and a line in the log). To use it, log in with the admin password: ⋯ → **🛡️ Admin login** on the home screen, then go back home with **‹** and tap ♟️ Chess. **⏻** in the admin panel logs out, and the school is gone again. What an admin has learned belongs to their player, and is there again after the next login.
 
 You against the computer, with a teacher, Professor Hoot 🦉, beside you. The aim is not to win this game for you but to make you win the next one alone.
 
@@ -560,7 +562,7 @@ The home screen has two tabs, **🏠 Lobbies** and **👥 Users** (with the numb
 
   Only then does it roll the die.
 - **Dice:** `crypto.randomInt(1, 7)` is uniform and comes from the operating system's cryptographic random generator. The server never sends random state or upcoming rolls (with Power ups, the seed for the power-up shuffles stays on the server too). In Business the order of the cards still to come is left out of what phones get, and a surprise box in Snakes & Ladders is only filled when it is opened.
-- **Chess:** the server knows the rules, keeps the clocks and checks every move. The engine runs only on the server: no phone gets it, and a game between people never touches it (only a bot in a lobby asks it for a move). While you are playing a person at chess, the chess school refuses to start a game, take a move or give a hint. In a training game the phone is not told how good a position is until the game is over. None of this can stop someone from using another chess program on another device.
+- **Chess:** the server knows the rules, keeps the clocks and checks every move. The engine runs only on the server: no phone gets it, and a game between people never touches it (only a bot in a lobby asks it for a move). The chess school answers admins only, and while one is playing a person at chess it refuses to start a game, take a move or give a hint. In a training game the phone is not told how good a position is until the game is over. None of this can stop someone from using another chess program on another device.
 - **Cloaked tokens (Power ups):** each phone gets the game as its player may see it: an opponent's cloaked token is left out, with its moves and any legal move that would capture it, for players and spectators alike.
 - **Rate limits:**
   - Socket events use a token bucket, about 10 per second with bursts allowed, and a flooding socket is disconnected.

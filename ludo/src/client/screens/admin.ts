@@ -110,7 +110,8 @@ export function adminScreen(root: HTMLElement): void {
     } catch {
       /* ignore */
     }
-    update({ isAdmin: false });
+    // The chess school is an admin's: what is known of it here goes, too.
+    update({ isAdmin: false, school: null, training: null });
     if (state.user) go('home');
     else signOut();
   }

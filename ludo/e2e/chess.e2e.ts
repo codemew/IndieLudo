@@ -34,6 +34,8 @@ const move = async (p: Page, uci: string) => {
 /** The square a piece was picked up from. */
 const picked = (p: Page) => p.evaluate(() => document.querySelector<HTMLElement>('.cman.picked')?.dataset.p ?? null);
 const phase = (p: Page) => p.$eval('.screen-training', (e) => (e as HTMLElement).dataset.phase);
+/** The dialog that is open; one that closes stays in the page while it fades. */
+const OPEN = '.modal-backdrop:not(.out)';
 const SHAPES = [
   { name: 'phone', width: 390, height: 844 },
   { name: 'small', width: 360, height: 640 },
@@ -63,9 +65,34 @@ describe.skipIf(!CHROME || !BUILT)('chess', () => {
     await sleep(300);
   });
   afterAll(() => t?.close());
+  /** An item of the home screen's menu. */
+  const menu = async (label: string) => {
+    await tap(p, '#menu');
+    await p.waitForSelector(`${OPEN} .menu-item`);
+    await p.evaluate(([open, x]) => [...document.querySelectorAll<HTMLElement>(`${open} .menu-item`)].find((b) => b.innerText.includes(x))!.click(), [OPEN, label] as const);
+  };
 
-  it('into the school: no password, a level, a plan', async () => {
+  it('a player who isn’t an admin gets a lobby for a friend, and never hears of the school', async () => {
+    expect(await text(p, '#games')).not.toMatch(/teacher|learn|school/i);
     await tap(p, '#games [data-game=chess]');
+    await p.waitForSelector('.modal [name=name]');
+    expect(await p.$('[data-way]')).toBeNull();
+    await shot(p, 'chess-player');
+    await tap(p, `${OPEN} .modal-actions .btn:first-child`);
+    await until('closed', async () => (await p.$(OPEN)) === null);
+  });
+
+  it('an admin into the school: a level, a plan', async () => {
+    await menu('Admin login');
+    await p.waitForSelector(`${OPEN} [placeholder="Admin password"]`);
+    await p.type(`${OPEN} [placeholder="Admin password"]`, 'admin');
+    await tap(p, `${OPEN} .btn-primary`);
+    await p.waitForSelector('.screen-admin');
+    await tap(p, '.screen-admin #back');
+    await p.waitForSelector('.screen-home:not(.screen-out)');
+    await tap(p, '.screen-home:not(.screen-out) [data-game=chess]');
+    await sleep(400);
+    await shot(p, 'chess-admin');
     await tap(p, '[data-way=school]');
     await tap(p, '[data-level="1"]');
     await p.waitForSelector('.step');
@@ -156,6 +183,18 @@ describe.skipIf(!CHROME || !BUILT)('chess', () => {
     await until('right', async () => (await text(p, '#talk')).includes('hxg4'));
     await tap(p, '#back');
     await p.waitForSelector('.lesson-row');
+  });
+
+  it('logged out as admin, the school is gone', async () => {
+    await tap(p, '.screen-school #back');
+    await p.waitForSelector('.screen-home:not(.screen-out)');
+    await menu('Admin panel');
+    await tap(p, '.screen-admin #exit');
+    await p.waitForSelector('.screen-home:not(.screen-out)');
+    await tap(p, '#games [data-game=chess]');
+    await p.waitForSelector('.modal [name=name]');
+    expect(await p.$('[data-way]')).toBeNull();
+    await tap(p, `${OPEN} .modal-actions .btn:first-child`);
   });
 
   it('two phones: clocks, a draw refused, mate, and the results', async () => {

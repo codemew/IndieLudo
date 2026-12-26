@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TableUpdate } from '../src/shared/protocol.js';
 import type { ChessState } from '../src/shared/chess/duel.js';
 import type { Drill, SchoolHome, TrainingView } from '../src/shared/chess/school.js';
 import type { PublicTable } from '../src/shared/tables.js';
 import type { MatchSummary } from '../src/shared/types.js';
-import { client, createLobby, http, startTestServer, wait, type TestClient, type TestServer } from './serverHelpers.js';
+import { ADMIN_PW, client, clientForToken, createLobby, http, signup, startTestServer, wait, type TestClient, type TestServer } from './serverHelpers.js';
 
 /** Over the socket, with the real engine (looking only briefly). */
 let t: TestServer | undefined;
@@ -19,13 +20,23 @@ const join = async (name: string) => {
   open.push(c);
   return c;
 };
+/** A player who has logged in as admin on their phone. */
+const joinAdmin = async (name: string) => {
+  const { token, userId, device } = await signup(t!, name);
+  expect((await http(t!.base, 'POST', '/api/admin/login', { body: { password: ADMIN_PW }, device, session: token })).status).toBe(200);
+  const c = await clientForToken(t!.base, token, userId);
+  open.push(c);
+  return c;
+};
+/** Every request about the school a phone can make, as the protocol lists them. */
+const CHESS_EVENTS = [...readFileSync('src/shared/protocol.ts', 'utf8').matchAll(/'(chess:\w+)': \(p:/g)].map((m) => m[1]).sort();
 let n = 0;
 const intent = (s: PublicTable, act: string, extra: object = {}) => ({ gameId: s.id, version: s.version, actionId: `action-${n++}`, act, ...extra });
 
 describe('the chess school over the socket', () => {
   it('level, game, mistake, second try, hint, exercises', async () => {
     t = await startTestServer({}, { chessEffort: 0.05 });
-    const c = await join('alice');
+    const c = await joinAdmin('alice');
     const views: TrainingView[] = [];
     c.socket.on('chess:game', (v: TrainingView) => views.push(v));
     const last = () => views.at(-1)!;
@@ -65,15 +76,54 @@ describe('the chess school over the socket', () => {
     expect(await c.emit('chess:lesson', { id: 'fork' })).toEqual({ ok: true });
     expect(await c.emit('chess:lesson', { id: 'nothing' })).toEqual({ ok: false, error: 'NOT_FOUND' });
     // Somebody else's game is not to be seen.
-    const eve = await join('eve');
+    const eve = await joinAdmin('eve');
     expect(await eve.emit('chess:open', { gameId: id })).toEqual({ ok: false, error: 'NO_GAME' });
     expect(await eve.emit('chess:start', { strength: 'much' })).toEqual({ ok: false, error: 'BAD_PAYLOAD' });
   });
 });
 
+describe('for admins only', () => {
+  it('everyone else is refused, each and every request; logging out closes it, and nothing is lost', async () => {
+    const logs: string[] = [];
+    t = await startTestServer({}, { chessEffort: 0.05, log: (m) => logs.push(m) });
+    const bob = await join('bobby');
+    const turn = { gameId: 'g', version: 1 };
+    const all: [string, object][] = [
+      ['chess:home', {}],
+      ['chess:level', { level: 1 }],
+      ['chess:talk', { help: 'full' }],
+      ['chess:start', {}],
+      ['chess:open', { gameId: 'g' }],
+      ['chess:move', { ...turn, uci: 'e2e4' }],
+      ['chess:again', turn],
+      ['chess:keep', turn],
+      ['chess:hint', turn],
+      ['chess:resign', { gameId: 'g' }],
+      ['chess:drill', { count: 1 }],
+      ['chess:solved', { id: 'x', from: 'puzzle', ok: true }],
+      ['chess:lesson', { id: 'fork' }],
+    ];
+    // No request of the school's is left out here.
+    expect(all.map(([e]) => e).sort()).toEqual(CHESS_EVENTS);
+    for (const [event, payload] of all) {
+      expect([event, await bob.emit(event, payload)]).toEqual([event, { ok: false, error: 'FORBIDDEN' }]);
+      await wait(60);
+    }
+    expect(logs.filter((l) => l.includes('without being an admin'))).toHaveLength(all.length);
+    expect((t.server.ctx.db.prepare('SELECT COUNT(*) AS n FROM chess_learners').get() as { n: number }).n).toBe(0);
+
+    const alice = await joinAdmin('alice');
+    expect(await alice.emit('chess:level', { level: 3 })).toMatchObject({ ok: true });
+    expect((await http(t.base, 'POST', '/api/admin/logout', { session: alice.token })).status).toBeLessThan(300);
+    expect(await alice.emit('chess:home')).toEqual({ ok: false, error: 'FORBIDDEN' });
+    t.server.ctx.sessions.setAdmin(t.server.ctx.sessions.resolve(alice.token)!.session.id, true);
+    expect(await alice.emit('chess:home')).toMatchObject({ ok: true, data: { rating: 1400 } });
+  });
+});
+
 describe('two people at the board', () => {
   const start = async () => {
-    const [a, b] = [await join('alice'), await join('bobby')];
+    const [a, b] = [await joinAdmin('alice'), await joinAdmin('bobby')];
     const id = await createLobby(a);
     expect(await a.emit('lobby:game', { game: 'chess' })).toEqual({ ok: true });
     expect(await a.emit('lobby:rules', { clock: 1 })).toEqual({ ok: true });

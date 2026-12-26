@@ -528,6 +528,17 @@ describe('lessons', () => {
   });
 });
 
+describe('no longer an admin', () => {
+  it('the server refuses, and the way leads home, whatever was still known here', async () => {
+    await toSchool();
+    router.go('home');
+    replies['chess:home'] = () => ({ ok: false, error: 'FORBIDDEN' });
+    router.go('school');
+    await until('home', () => router.currentScreen() === 'home');
+    expect(app.errors).toEqual(['FORBIDDEN']);
+  });
+});
+
 describe('exercises', () => {
   const drills: Drill[] = [
     { id: 'a', from: 'puzzle', fen: '6k1/5ppp/8/8/8/8/r4PPP/1R4K1 b - - 0 1', moves: ['a2a8', 'b1a1', 'a8a1'], rating: 600, skill: 'backrank' },

@@ -33,7 +33,7 @@ beforeEach(() => {
   resetNet();
   shown.length = 0;
   document.getElementById('modal-root')!.innerHTML = '';
-  store.update({ user: { id: 1, username: 'alice' }, lobby: null, game: null, table: null });
+  store.update({ user: { id: 1, username: 'alice' }, isAdmin: false, lobby: null, game: null, table: null });
 });
 const show = (name: string) => {
   router.go('blank');
@@ -73,10 +73,21 @@ describe('choosing a game', () => {
     expect(sentOf('lobby:create')[0]).toMatchObject({ name: 'Fam', game: 'business' });
   });
 
-  it('chess asks first: learn from the computer, or play a friend?', async () => {
+  it('chess: a lobby for a friend, and not a word about the school', async () => {
+    store.update({ isAdmin: false });
+    show('home');
+    expect(q('#games').textContent).not.toMatch(/teacher|learn|school/i);
+    click('#games [data-game=chess]');
+    expect(document.querySelector('[data-way]')).toBeNull();
+    expect(topModal().querySelector<HTMLElement>('.game-card.on')!.dataset.game).toBe('chess');
+    expect(topModal().textContent).not.toMatch(/teacher|school/i);
+  });
+
+  it('an admin is asked first: learn from the computer, or play a friend?', async () => {
+    store.update({ isAdmin: true });
     show('home');
     click('#games [data-game=chess]');
-    expect(topModal().textContent).toContain('No password needed');
+    expect(topModal().textContent).toContain('Only admins see this');
     click('[data-way=school]', topModal());
     expect(shown.at(-1)).toBe('school');
     show('home');
@@ -97,7 +108,8 @@ describe('choosing a game', () => {
     await flush();
     expect(sentOf('lobby:rules')).toEqual([{ clock: 4 }, { level: 600 }]);
     click('#how');
-    expect(topModal().textContent).toContain('chess school');
+    expect(topModal().textContent).toContain('White moves first');
+    expect(topModal().textContent).not.toMatch(/teacher|school/i);
   });
 
   it('the list says which game each lobby plays; my own opens the running game’s screen', async () => {

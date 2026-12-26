@@ -105,6 +105,7 @@ const ERRORS: Record<string, string> = {
   SWAP_EXPIRED: 'That swap request is no longer valid.',
   TEAMS_NEED_FOUR: 'Team-up needs the 4-player board with all 4 seats filled: add bots to the open ones.',
   CHESS_FOR_TWO: 'Chess is for two. The others can watch: ask them to tap 👀 Watch instead first.',
+  FORBIDDEN: 'Only an admin can do that.',
   NO_MORE_HINTS: 'No more hints here. You can do it!',
   PLAYING_A_PERSON: 'You are playing a person right now. No teacher until that game is over!',
   TOO_MANY_PLAYERS: 'Too many players for that board: someone has to watch or leave first.',

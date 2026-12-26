@@ -419,6 +419,97 @@ describe('the board', () => {
     f.destroy();
   });
 
+  describe('while it asks what the pawn becomes', () => {
+    const FEN = '4k3/P7/8/8/8/8/8/R3K1N1 w - - 0 1';
+    const banners = () => all('.promo').length;
+    const ask = async () => {
+      const x = await mount(FEN);
+      moveMan('a7a8');
+      expect(banners()).toBe(1);
+      return x;
+    };
+
+    it('another move closes the question, and only that move is made', async () => {
+      const { f, made } = await ask();
+      const queen = q('.promo button');
+      moveMan('g1f3');
+      await flush(5);
+      expect(banners()).toBe(0);
+      expect(made).toEqual(['g1f3']);
+      expect(man('a7').dataset.role).toBe('p');
+      // Not even a finger that was quicker than the banner gets a second move out of it.
+      queen.click();
+      await flush(5);
+      expect(made).toEqual(['g1f3']);
+      // Nor does it come back later, when it is my turn again.
+      await f.board.move('e8d7');
+      expect(banners()).toBe(0);
+      expect(made).toEqual(['g1f3']);
+      // Then the pawn can still be asked again, and answered.
+      moveMan('a7a8');
+      click('.promo button[aria-label=rook]');
+      await flush(5);
+      expect(made).toEqual(['g1f3', 'a7a8r']);
+      f.destroy();
+    });
+
+    it('touching another piece picks that one up; an empty square puts the pawn down', async () => {
+      const { f, made } = await ask();
+      touch('g1');
+      expect(banners()).toBe(0);
+      await flush(5);
+      expect(q('.cman.picked').dataset.role).toBe('n');
+      f.board.set(FEN);
+      moveMan('a7a8');
+      touch('d5');
+      await flush(5);
+      expect(banners()).toBe(0);
+      expect(all('.cm-picked')).toHaveLength(0);
+      expect(made).toEqual([]);
+      f.destroy();
+    });
+
+    it('Escape, the keyboard, a new position, a turned board or the end of the turn close it as well', async () => {
+      const { f, made, lock } = await ask();
+      q('.promo button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(banners()).toBe(0);
+      moveMan('a7a8');
+      q('.csq[data-name=g1]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+      expect(banners()).toBe(0);
+      f.board.set(FEN);
+      moveMan('a7a8');
+      f.board.set(FEN);
+      expect(banners()).toBe(0);
+      moveMan('a7a8');
+      f.board.turn('b');
+      expect(banners()).toBe(0);
+      moveMan('a7a8');
+      lock();
+      f.board.refresh();
+      await flush(5);
+      expect(banners()).toBe(0);
+      expect(made).toEqual([]);
+      f.destroy();
+    });
+
+    it('a pawn that was carried there goes back to its square', async () => {
+      const { f, made } = await mount(FEN);
+      const at = (type: string, name: string, x: number) => q(`.csq[data-name=${name}]`).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 3, clientX: x, clientY: 0 }));
+      const before = man('a7').style.transform;
+      at('pointerdown', 'a7', 0);
+      at('pointermove', 'a8', 40);
+      at('pointerup', 'a8', 40);
+      expect(banners()).toBe(1);
+      expect(man('a7').style.transform).not.toBe(before);
+      moveMan('g1f3');
+      await flush(5);
+      expect(man('a7').style.transform).toBe(before);
+      expect(all('.dragged')).toHaveLength(0);
+      expect(made).toEqual(['g1f3']);
+      f.destroy();
+    });
+  });
+
   it('Black’s side at the bottom, with everything where it belongs', async () => {
     const { f } = await mount(START_FEN, 'b');
     expect(q('.csq').dataset.name).toBe('h1');

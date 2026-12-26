@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CROSSFADE_S, LobbyMusic, MUSIC_VOLUME, MusicRule } from '../../src/client/lobbyMusic.js';
+import { CROSSFADE_S, LobbyMusic, MUSIC_VOLUME, MusicRule, TUNE_S } from '../../src/client/lobbyMusic.js';
 import type { LobbyMember, PublicLobby } from '../../src/shared/types.js';
 
 vi.mock('../../src/client/music/lobby.mp3?url', () => ({ default: '/lobby.mp3' }));
@@ -85,14 +85,14 @@ function fakeAudio() {
   return { ctx: ctx as unknown as AudioContext & { currentTime: number }, raw: ctx, sources, gains };
 }
 
-function setup(withCtx = true) {
+function setup(withCtx = true, duration = 54) {
   const audio = fakeAudio();
   const timers: { fn: () => void; ms: number; live: boolean }[] = [];
   let ctxReady = withCtx;
   let muted = false;
   const music = new LobbyMusic({
     ctx: () => (ctxReady ? audio.ctx : null),
-    load: async () => ({ duration: 54 }) as AudioBuffer,
+    load: async () => ({ duration }) as AudioBuffer,
     muted: () => muted,
     setTimeout: (fn, ms) => {
       const t = { fn, ms, live: true };
@@ -110,7 +110,7 @@ function setup(withCtx = true) {
 }
 
 describe('the lobby music player', () => {
-  it('loops at 30% volume, each repeat starting 4 s before the end and fading in while the last fades out', async () => {
+  it('loops quietly, each repeat starting 4 s before the end and fading in while the last fades out', async () => {
     const { music, audio, timers, fire } = setup();
     await music.set('loop');
     expect(audio.sources).toHaveLength(1);
@@ -132,6 +132,15 @@ describe('the lobby music player', () => {
     expect(second[1][2]).toBeCloseTo(54.05);
     // And the next one after that is already on its way.
     expect(timers.filter((t) => t.live)).toHaveLength(1);
+  });
+
+  it('comes in on the beat, also where the browser leaves the mp3’s padding on the sound', async () => {
+    const { music, audio, fire } = setup(true, TUNE_S + 0.05);
+    await music.set('loop');
+    fire();
+    // 26 of its 28 bars later, at two seconds a bar.
+    expect(audio.sources[1].start! - audio.sources[0].start!).toBeCloseTo(52);
+    expect((TUNE_S - CROSSFADE_S) % 2).toBe(0);
   });
 
   it('once the game starts it stops repeating: what is playing plays to its end', async () => {

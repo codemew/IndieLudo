@@ -75,6 +75,10 @@ describe('the chess school over the socket', () => {
     expect(await c.emit('chess:solved', { id: drills[0].id, from: 'puzzle', ok: true })).toMatchObject({ ok: true });
     expect(await c.emit('chess:lesson', { id: 'fork' })).toEqual({ ok: true });
     expect(await c.emit('chess:lesson', { id: 'nothing' })).toEqual({ ok: false, error: 'NOT_FOUND' });
+    // Two moves in one turn: the second is refused here, too.
+    const again = ((await c.emit('chess:start', { style: 'chick', strength: 400, side: 'w', help: 'full' })) as { data: TrainingView }).data;
+    const two = await Promise.all(['e2e4', 'd2d4'].flatMap((uci, i) => [c.emit('chess:move', { gameId: again.id, version: again.version + i, uci })]));
+    expect(two).toEqual([{ ok: true }, { ok: false, error: 'NOT_YOUR_TURN' }]);
     // Somebody else's game is not to be seen.
     const eve = await joinAdmin('eve');
     expect(await eve.emit('chess:open', { gameId: id })).toEqual({ ok: false, error: 'NO_GAME' });
@@ -161,6 +165,30 @@ describe('two people at the board', () => {
     expect(m).toMatchObject({ game: 'chess', players: [{ won: true }, { won: false }] });
     // Afterwards the school is open again.
     expect(await b.emit('chess:start', { strength: 400 })).toMatchObject({ ok: true });
+  });
+
+  it('one turn is one move, however many are sent, and whatever the pawn at the end could become', async () => {
+    t = await startTestServer();
+    const { w, b, state, move } = await start();
+    // White's pawn stands on b7 and can take on a8.
+    for (const [i, uci] of ['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'h7h6'].entries()) await move(i % 2 ? b : w, uci);
+    const live = t.server.ctx.tables.get(state().id) as unknown as ChessState & { version: number };
+    const send = (c: TestClient, uci: string, version: number) => c.emit('table:act', { gameId: live.id, version, actionId: `cheat-${n++}`, act: 'move', uci });
+    const { version } = live;
+    // A new piece has to be named, and be one a pawn can become.
+    for (const uci of ['b7a8', 'b7a8k', 'b7a8p', 'b7b8q', 'g1f3q']) expect([uci, (await send(w, uci, version)).ok]).toEqual([uci, false]);
+    expect(live.moves).toHaveLength(8);
+    // The knight and the new queen at the same instant, for this version of the game and for the next ones.
+    const answers = await Promise.all([send(w, 'g1f3', version), send(w, 'b7a8q', version), send(w, 'b7a8q', version + 1), send(w, 'b7a8q', version + 2)]);
+    expect(answers).toEqual([{ ok: true }, ...Array(3).fill({ ok: false, error: 'NOT_YOUR_TURN' })]);
+    expect(live.moves.map((m) => m.uci).slice(8)).toEqual(['g1f3']);
+    expect(await send(w, 'b7a8q', live.version)).toEqual({ ok: false, error: 'NOT_YOUR_TURN' });
+    // A turn later the pawn may go on: as that turn's one move.
+    await wait(15);
+    await move(b, 'h6h5');
+    expect(await Promise.all([send(w, 'b7a8q', live.version), send(w, 'a1a7', live.version), send(w, 'a1a7', live.version + 1)])).toEqual([{ ok: true }, { ok: false, error: 'NOT_YOUR_TURN' }, { ok: false, error: 'NOT_YOUR_TURN' }]);
+    expect(live.moves.map((m) => m.san).slice(8)).toEqual(['Nf3', 'h5', 'bxa8=Q']);
+    expect(live.turn.seat).toBe(1);
   });
 
   it('a draw is nobody’s win, and with a bot the engine plays', async () => {

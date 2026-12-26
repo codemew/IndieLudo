@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.2.1
+
+### Fixed
+- **Chess: the question which piece a pawn becomes stayed open.** If you didn't answer it and moved another piece instead, it stayed on the board through the opponent's turn, and a tap on it later played the old promotion. It now closes as soon as you touch anything else on the board, a move is played or your turn ends (Escape closes it, too), and the pawn goes back to its square.
+- It could not be used to move twice: the server allows one move a turn and refused every second one, also when both were sent at the same instant. The tests now try exactly that.
+
 ## 6.2.0
 
 ### Changed

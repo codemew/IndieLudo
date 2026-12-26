@@ -197,7 +197,7 @@ describe.skipIf(!CHROME || !BUILT)('chess', () => {
     await tap(p, `${OPEN} .modal-actions .btn:first-child`);
   });
 
-  it('two phones: clocks, a draw refused, mate, and the results', async () => {
+  it('two phones: clocks, a draw refused, mate, the results, and a pawn that gets to the end', { timeout: 90_000 }, async () => {
     const [a, b] = await t.lobby(['bea', 'carl']);
     await tap(a, '#game-pick [data-game=chess]');
     await b.waitForSelector('#clock:not([hidden])');
@@ -234,6 +234,39 @@ describe.skipIf(!CHROME || !BUILT)('chess', () => {
     await w.waitForSelector('.screen-results', { timeout: 15_000 });
     expect(await text(w, '.screen-results')).toMatch(/won by checkmate/);
     await shot(w, 'chess-results');
+
+    // Once more, to a pawn that can become a queen: asked, not answered, and another piece moved instead.
+    for (const x of [a, b]) {
+      await tap(x, '#lobby');
+      await x.waitForSelector('.screen-lobby:not(.screen-out)');
+    }
+    await tap(b, '.bottom-bar .btn');
+    await tap(a, '#start:not(:disabled)');
+    for (const x of [a, b]) await x.waitForSelector('.screen-chess:not(.screen-out) .cman');
+    await sleep(700);
+    const again = state();
+    const [w2, b2] = (await a.$eval('.players-bottom .pchip', (e) => (e as HTMLElement).dataset.color)) === 'white' ? [a, b] : [b, a];
+    const play = async (moves: string[]) => {
+      for (const uci of moves) {
+        const n = again.moves.length;
+        await move(n % 2 ? b2 : w2, uci);
+        await until(uci, () => again.moves.length === n + 1);
+        await sleep(350);
+      }
+    };
+    await play(['a2a4', 'b7b5', 'a4b5', 'a7a6', 'b5a6', 'c8b7', 'a6b7', 'h7h6']);
+    await move(w2, 'b7a8');
+    await w2.waitForSelector('.promo');
+    await shot(w2, 'chess-promotion');
+    expect(again.moves).toHaveLength(8);
+    await play(['g1f3']);
+    expect(await w2.$('.promo')).toBeNull();
+    await play(['h6h5']);
+    expect(await w2.$('.promo')).toBeNull();
+    await move(w2, 'b7a8');
+    await tap(w2, '.promo button[aria-label=queen]');
+    await until('the queen', () => again.moves.length === 11);
+    expect(again.moves.map((m) => m.san).slice(8)).toEqual(['Nf3', 'h5', 'bxa8=Q']);
     expect(t.errors).toEqual([]);
   });
 });

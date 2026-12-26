@@ -64,6 +64,8 @@ export class ChessBoard {
   /** Bumped when the board is set anew: animations still running then have nothing to say any more. */
   private era = 0;
   private off: (() => void)[] = [];
+  /** Open while the player is asked what their pawn becomes: closes the question without an answer. */
+  private unask: (() => void) | null = null;
 
   constructor(
     readonly stage: Stage,
@@ -126,6 +128,7 @@ export class ChessBoard {
 
   /** The position, at once. */
   set(fen: string | Pos, opts: { last?: readonly [Square, Square] | null } = {}): void {
+    this.unask?.();
     this.era++;
     this.queue = Promise.resolve();
     this.pos = typeof fen === 'string' ? parseFen(fen) : fen;
@@ -158,6 +161,7 @@ export class ChessBoard {
     const m = moveFrom(this.pos, uci);
     if (!m) return;
     const { era } = this;
+    this.unask?.();
     this.select(null);
     const before = this.pos;
     this.pos = playMove(before, m);
@@ -304,17 +308,10 @@ export class ChessBoard {
   private async go(from: Square, to: Square, dragged = false): Promise<void> {
     const options = legalMoves(this.pos, from).filter((m) => m.to === to);
     if (!options.length) return;
-    const { era } = this;
+    const { pos } = this;
     const m = options.length === 1 ? options[0] : await this.choose(options);
-    if (era !== this.era || !this.mine) return;
-    if (!m) {
-      const man = this.men.get(from);
-      if (man) {
-        man.classList.remove('dragged');
-        this.put(man, from);
-      }
-      return this.select(null);
-    }
+    // The answer counts for the position it was asked in, and for no other.
+    if (!m || this.pos !== pos || !this.mine) return this.home(from);
     const man = this.men.get(from);
     // It is there already: carried by the finger.
     if (dragged && man) man.dataset.from = 'here';
@@ -322,21 +319,39 @@ export class ChessBoard {
     this.o.onMove?.(uciOf(m), m);
   }
 
-  /** Which piece the pawn becomes. */
+  /** Puts a piece back on its square: it was carried somewhere, and didn't go there. */
+  private home(from: Square): void {
+    const man = this.men.get(from);
+    if (!man) return;
+    man.classList.remove('dragged');
+    this.put(man, from);
+  }
+
+  /**
+   * Which piece the pawn becomes. The question is only open as long as nothing else happens: touching
+   * another piece, a move from either side, or the end of the turn closes it, and the pawn stays where it was.
+   */
   private choose(options: Move[]): Promise<Move | undefined> {
     const side = this.pos.turn;
+    this.unask?.();
     return new Promise((resolve) => {
       const box = el(`<div class="promo no-orbit" role="dialog" aria-label="Your pawn becomes a…">${options.map((m, i) => `<button data-i="${i}" aria-label="${ROLE_NAME[m.promo!]}">${pieceSvg(side, m.promo!)}</button>`).join('')}</div>`);
       const done = (m: Move | undefined) => {
+        this.unask = null;
         box.remove();
+        if (!m) {
+          this.home(options[0].from);
+          this.select(null);
+        }
         resolve(m);
       };
+      this.unask = () => done(undefined);
       box.onpointerdown = (e) => e.stopPropagation();
       box.onclick = (e) => {
         const b = (e.target as Element).closest<HTMLElement>('[data-i]');
         done(b ? options[Number(b.dataset.i)] : undefined);
       };
-      this.stage.hud.querySelectorAll('.promo').forEach((x) => x.remove());
+      box.onkeydown = (e) => e.key === 'Escape' && done(undefined);
       this.stage.hud.appendChild(box);
       $(box, 'button').focus();
     });
@@ -372,6 +387,7 @@ export class ChessBoard {
     let hold: { id: number; x: number; y: number; from: Square; was: boolean; drag: boolean } | null = null;
     const down = (e: PointerEvent) => {
       if (!this.mine || hold || (e.target as Element).closest('.promo')) return;
+      this.unask?.();
       const s = this.aim(e);
       if (s === undefined) return;
       if (this.selected !== null && legalMoves(this.pos, this.selected).some((m) => m.to === s)) {
@@ -412,12 +428,8 @@ export class ChessBoard {
         return;
       }
       const { square } = this.under(e);
-      const man = this.men.get(h.from);
       if (square !== undefined && e.type === 'pointerup' && legalMoves(this.pos, h.from).some((m) => m.to === square)) return void this.go(h.from, square, true);
-      if (man) {
-        man.classList.remove('dragged');
-        this.put(man, h.from);
-      }
+      this.home(h.from);
     };
     const keys = (e: KeyboardEvent) => {
       const i = this.squares.indexOf(document.activeElement as HTMLElement);
@@ -434,7 +446,9 @@ export class ChessBoard {
     const click = (e: MouseEvent) => {
       if (e.detail !== 0) return;
       const b = (e.target as Element).closest<HTMLElement>('.csq');
-      if (b) this.tap(Number(b.dataset.s));
+      if (!b) return;
+      this.unask?.();
+      this.tap(Number(b.dataset.s));
     };
     board.addEventListener('pointerdown', down);
     board.addEventListener('click', click);
@@ -454,6 +468,7 @@ export class ChessBoard {
 
   /** The turn has changed, or something else about who may move: a piece in hand is put down. */
   refresh(): void {
+    if (this.pos.turn !== this.mine) this.unask?.();
     if (this.selected !== null && !this.own(this.selected)) this.select(null);
     this.stage.board.classList.toggle('my-move', this.mine !== null && this.pos.turn === this.mine);
   }
@@ -463,6 +478,7 @@ export class ChessBoard {
   }
 
   destroy(): void {
+    this.unask?.();
     this.era++;
     for (const fn of this.off) fn();
   }

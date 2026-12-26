@@ -359,13 +359,12 @@ export function attachSocketHandlers(io: LudoServerIO, ctx: Ctx, log: (msg: stri
       if (!emotes.take()) throw new AppError('SLOW_DOWN', 429);
       io.to(rooms.game(p.gameId)).emit('game:emote', { gameId: p.gameId, from: userId, name: me().username, color: seat?.color ?? null, emote: p.emote, ...(p.to && { to: p.to }) });
     });
-    // ---- The chess school: training games against the computer, for admins only, each their own ----
-    /** Nobody else sees it on their phone, so a request from them is no accident. */
+    // ---- The chess school: training games against the computer, each player's own, on devices that entered the learning code ----
     const school = <E extends keyof ClientToServer>(event: E, schema: Schema | null, handler: (payload: any) => Ack | void | Promise<Ack | void>) =>
       on(event, schema, (p) => {
-        if (ctx.sessions.get(sessionId)?.is_admin === 1) return handler(p);
-        log(`[anticheat] user ${userId} tried ${event} without being an admin`);
-        return { ok: false, error: 'FORBIDDEN' };
+        if (ctx.devices.canLearn(ctx.sessions.get(sessionId)?.device_id ?? -1)) return handler(p);
+        log(`[anticheat] user ${userId} tried ${event} without the learning code`);
+        return { ok: false, error: 'LEARNING_LOCKED' };
       });
     /** Nobody asks the teacher (or a strong opponent) about the game they are playing against a person. */
     const noHelpNow = () => {

@@ -1,17 +1,17 @@
 # Graph Report - IndieLudo  (2026-12-26)
 
 ## Corpus Check
-- 292 files · ~388,871 words
+- 294 files · ~391,083 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 4, .mid 1, .webmanifest 1)
 
 ## Summary
-- 3438 nodes · 12616 edges · 132 communities (123 shown, 9 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 293 edges (avg confidence: 0.85)
+- 3456 nodes · 12677 edges · 129 communities (120 shown, 9 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 296 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `15329ff0`
+- Built from commit: `dd6ad0e5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - gameScreen
 - chess/rules.ts
 - app.ts
-- chess.test.ts
+- chess/rules.ts
 - el
 - ChessSchool
 - startServer
@@ -31,29 +31,29 @@
 - shared/snakes.ts
 - server.ts
 - attachSocketHandlers
-- $
+- esc
 - screens/business.ts
 - shared/rules.ts
 - VoiceClient
 - e2e/helpers.ts
-- devDependencies
+- package.json
 - business.test.ts
-- tableShell.ts
-- home.ts
+- look.ts
+- $
 - protocol.ts
-- esc
+- makeBusiness
 - shared/business.ts
 - AppError
 - lobbyMusic.ts
-- sfu.ts
-- types.ts
+- cpu.ts
+- lobbies.ts
 - tests/helpers.ts
 - config.ts
 - gameMenu.ts
 - setup.sh
 - look.ts
-- apiRouter
-- Color
+- TokenBucket
+- duel.ts
 - Ludo
 - lobby-tune.mts
 - results.ts
@@ -66,16 +66,16 @@
 - listenVolumeVoice.test.ts
 - FakePC
 - Changelog
-- emoteUi.ts
+- play
 - FakePC
 - powers.test.ts
 - reducedMotion
-- voicePanel
-- client/voice.ts
+- shared/business.ts
+- sfu.ts
 - playbackVolume.test.ts
 - device.ts
 - voiceGate.test.ts
-- sound.ts
+- tables.ts
 - client/dice.ts
 - playEvents
 - CreateAccess
@@ -83,36 +83,36 @@
 - VoiceServer
 - VoiceManager
 - chess-content.mts
-- BoardDice
+- classicScreen
 - voiceStats.ts
-- moustache.ts
-- shared/net.ts
+- Color
+- GameState
 - FakeAudioContext
 - compilerOptions
-- gameManager.ts
+- game.ts
 - compilerOptions
 - game.test.ts
 - RelayPlayer
 - Worker
-- powers.ts
-- .onDevicesChanged
+- TableGames
+- DeviceService
 - RelaySender
 - onHold
-- abandonVote.test.ts
-- BASE
+- types.ts
+- rollUpdate.test.ts
 - chess.test.ts
 - generateBoard
-- dependencies
-- vitest
+- tableGames.ts
+- context.ts
 - openTrade
 - 3.0.0
 - onTokenTap
-- package.json
+- Ack
 - Knowledge base (Graphify)
 - 2.2.0
 - 2.4.0
 - 3.2.0
-- installKeyboardAvoidance
+- voice.e2e.ts
 - fakeAnimation
 - 1.2.0
 - 2.1.0
@@ -132,32 +132,29 @@
 - 1.6.0
 - 1.7.0
 - 1.8.0
-- 2.1.1
-- 2.3.1
+- server/gate.ts
+- features.e2e.ts
 - 2.5.1
-- tests/voice.test.ts
-- ratingLine
+- chess.e2e.ts
+- rolls.ts
 - picker.test.ts
-- appFlow.test.ts
-- reactions.test.ts
+- 4.1.0
+- 6.3.0
 - screens.test.ts
-- Presence
-- gateScreen
+- termReason
 - 3.4.0
 - 6.0.0
-- happy-dom@^20.14.6
-- @vitest/coverage-v8@^5.0.5
 
 ## God Nodes (most connected - your core abstractions)
 1. `gameScreen()` - 139 edges
-2. `$` - 131 edges
-3. `vitest` - 115 edges
+2. `$` - 133 edges
+3. `vitest` - 116 edges
 4. `esc()` - 113 edges
-5. `attachSocketHandlers()` - 98 edges
-6. `el()` - 97 edges
+5. `el()` - 100 edges
+6. `attachSocketHandlers()` - 99 edges
 7. `play()` - 87 edges
-8. `AppError` - 71 edges
-9. `go()` - 68 edges
+8. `AppError` - 72 edges
+9. `go()` - 69 edges
 10. `tableScreen()` - 68 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -176,159 +173,155 @@
 - 2-file cycle: `ludo/src/client/board/animate.ts -> ludo/src/client/board/render.ts -> ludo/src/client/board/animate.ts`
 - 2-file cycle: `ludo/src/client/chess/steps.ts -> ludo/src/client/screens/training.ts -> ludo/src/client/chess/steps.ts`
 
-## Communities (132 total, 9 thin omitted)
+## Communities (129 total, 9 thin omitted)
 
 ### Community 0 - "server/chess/school.ts"
 Cohesion: 0.05
-Nodes (104): PANELS, skillSheet(), Tab, TABS, Danger, note(), Reason, Card (+96 more)
+Nodes (107): Frame, Riddle, SolverResult, chips(), accuracyOf(), Danger, isDecided(), questionOf() (+99 more)
 
 ### Community 1 - "gameScreen"
-Cohesion: 0.11
-Nodes (34): renderPortals(), yardSize(), freshDice(), gameScreen(), announceRules(), basePulse(), canMove(), canRoll() (+26 more)
+Cohesion: 0.12
+Nodes (30): setGameHandler(), setRollHandler(), dieChip(), freshDice(), gameScreen(), announceRules(), announceTeams(), canMove() (+22 more)
 
 ### Community 2 - "chess/rules.ts"
-Cohesion: 0.07
-Nodes (109): ROLE_NAME, accuracyOf(), arrow(), both(), cap(), count(), dangerOf(), explainTheirs() (+101 more)
+Cohesion: 0.11
+Nodes (81): arrow(), both(), cap(), count(), dangerOf(), explainTheirs(), habitOf(), hintsFor() (+73 more)
 
 ### Community 3 - "app.ts"
-Cohesion: 0.11
-Nodes (42): boot(), connectSocket(), enterApp(), forgetGames(), inGame(), logout(), onAbandoned(), onGameUpdate() (+34 more)
+Cohesion: 0.10
+Nodes (45): boot(), connectSocket(), enterApp(), forgetGames(), inGame(), logout(), onAbandoned(), onGameUpdate() (+37 more)
 
-### Community 4 - "chess.test.ts"
+### Community 4 - "chess/rules.ts"
 Cohesion: 0.06
-Nodes (66): Node, Judged, movesOf(), addTricks(), chooseMove(), CpuMove, CpuOptions, Dials (+58 more)
+Nodes (72): ROLE_NAME, find(), Node, written(), trapPath(), add(), SearchOptions, anyMove() (+64 more)
 
 ### Community 5 - "el"
-Cohesion: 0.08
-Nodes (49): Anchor, BubbleOption, BubbleSpec, OpenBubble, serverTime(), HOLD_MS, HoldOptions, adjusted() (+41 more)
+Cohesion: 0.05
+Nodes (75): setEmoteHandler(), setTableHandler(), setTempo(), StageOptions, Anchor, BubbleOption, BubbleSpec, OpenBubble (+67 more)
 
 ### Community 6 - "ChessSchool"
 Cohesion: 0.08
-Nodes (11): OpeningBook, chance(), isDecided(), termReason(), Records, ChessSchool, lower(), moveSan() (+3 more)
+Nodes (19): ChessBoardOptions, FrameOptions, OpeningBook, chance(), Judged, movesOf(), note(), Records (+11 more)
 
 ### Community 7 - "startServer"
-Cohesion: 0.13
-Nodes (6): AbandonVotes, Gate, listen(), redirectServer(), startServer(), votes()
+Cohesion: 0.14
+Nodes (5): AbandonVotes, listen(), redirectServer(), startServer(), votes()
 
 ### Community 8 - "vitest"
 Cohesion: 0.10
-Nodes (39): lobbyWithTwo(), clients, game(), CHESS_EVENTS, join(), joinAdmin(), open, clients (+31 more)
+Nodes (44): lobbyWithTwo(), clients, game(), CHESS_EVENTS, join(), joinLearner(), open, clients (+36 more)
 
 ### Community 9 - "Color"
-Cohesion: 0.09
-Nodes (35): boardOutline(), boardSvg(), CROWD_OFFSETS, fanOut(), placements(), polygonBoardSvg(), pts(), roundedInset() (+27 more)
+Cohesion: 0.11
+Nodes (23): renderHolds(), renderTargets(), backPathCells(), BASE_ORIGIN, BASE_SLOTS, baseCentre(), BOARD4, BOARD_SIZES (+15 more)
 
 ### Community 10 - "ChessBoard"
 Cohesion: 0.06
-Nodes (26): ChessBoard, free(), click(), down(), move(), up(), at(), Marks (+18 more)
+Nodes (25): ChessBoard, free(), click(), down(), move(), up(), at(), Marks (+17 more)
 
 ### Community 11 - "trainingScreen"
-Cohesion: 0.04
-Nodes (92): ChessBoardOptions, chessStage(), ChanceChart, chessFrame(), onBoard(), title(), FACE, Frame (+84 more)
+Cohesion: 0.06
+Nodes (77): showError(), chessFrame(), onBoard(), title(), FACE, FrameButton, noteHtml(), sparkle() (+69 more)
 
 ### Community 12 - "shared/snakes.ts"
-Cohesion: 0.08
-Nodes (35): say(), worth(), createBusiness(), isOut(), shuffle(), applySnakes(), BANANA_SQUARES, BOXES (+27 more)
+Cohesion: 0.07
+Nodes (35): say(), chooseSnakes(), worth(), createBusiness(), isOut(), shuffle(), TableAward, applySnakes() (+27 more)
 
 ### Community 13 - "server.ts"
-Cohesion: 0.07
-Nodes (24): compressedAssets(), TYPES, Config, DEFAULT_SFU, Ctx, DB, cryptoDice(), DiceFn (+16 more)
+Cohesion: 0.08
+Nodes (19): compressedAssets(), TYPES, Config, DEFAULT_SFU, Ctx, Link, Presence, LudoServer (+11 more)
 
 ### Community 14 - "attachSocketHandlers"
 Cohesion: 0.10
-Nodes (13): avatarOf(), botName(), colorsOf(), gameOf(), LobbyManager, safeEqual(), sizeOf(), attachSocketHandlers() (+5 more)
+Nodes (11): avatarOf(), botName(), colorsOf(), gameOf(), LobbyManager, sizeOf(), verifyLobbyPassword(), NetStatsTracker (+3 more)
 
-### Community 15 - "$"
-Cohesion: 0.07
-Nodes (71): showError(), leaveLobby(), openGameMenu(), item(), openThemeSheet(), paint(), voiceMenu(), openHowToPlay() (+63 more)
+### Community 15 - "esc"
+Cohesion: 0.08
+Nodes (72): api(), item(), hostChoice(), leaveLobby(), nameOf(), send(), markLeaving(), takeLeaving() (+64 more)
 
 ### Community 16 - "screens/business.ts"
-Cohesion: 0.07
-Nodes (42): boxHtml(), BoxOptions, PAWN_FOOT, Placement, TILT, band(), BLOCKS, businessBoardSvg() (+34 more)
+Cohesion: 0.12
+Nodes (29): boxHtml(), BoxOptions, band(), BLOCKS, businessBoardSvg(), decksHtml(), housesHtml(), nameLines() (+21 more)
 
 ### Community 17 - "shared/rules.ts"
-Cohesion: 0.18
-Nodes (28): POWER_WANT, score(), threatened(), absoluteSquare(), Board, boardFor(), isSafeSquare(), isSecondLap() (+20 more)
+Cohesion: 0.14
+Nodes (35): Added, POWER_WANT, score(), threatened(), absoluteSquare(), boardFor(), isSafeSquare(), isSecondLap() (+27 more)
 
 ### Community 18 - "VoiceClient"
 Cohesion: 0.11
-Nodes (4): reconnectNow(), iceGathered(), setOpusBitrate(), VoiceClient
+Nodes (3): iceGathered(), setOpusBitrate(), VoiceClient
 
 ### Community 19 - "e2e/helpers.ts"
-Cohesion: 0.08
-Nodes (32): move(), SHAPES, spot(), touch(), centre(), hold(), SHAPES, BUILT (+24 more)
-
-### Community 20 - "devDependencies"
 Cohesion: 0.14
-Nodes (14): devDependencies, concurrently@^10.0.6, puppeteer-core@^23.11.1, socket.io-client@^4.8.4, tsx@^4.23.15, @types/express@^5.0.6, @types/node@^24.19.2, typescript@^5.9.3 (+6 more)
+Nodes (15): SHAPES, BUILT, CHROME, seats(), setup(), lobby(), phone(), SetupOptions (+7 more)
+
+### Community 20 - "package.json"
+Cohesion: 0.06
+Nodes (40): dependencies, express@^5.3.0, helmet@^8.3.0, @jitsi/rnnoise-wasm@^0.2.1, selfsigned@^5.5.0, socket.io@^4.8.4, stockfish@10.0.2, werift@^0.25.2 (+32 more)
 
 ### Community 21 - "business.test.ts"
 Cohesion: 0.08
-Nodes (22): HOW, Card, CardEffect, CitySquare, Deed, GO_TO_JAIL, Group, HOLIDAY (+14 more)
+Nodes (24): HOW, BOARD_LENGTH, Card, CardEffect, CitySquare, Deed, GO_TO_JAIL, Group (+16 more)
 
-### Community 22 - "tableShell.ts"
-Cohesion: 0.08
-Nodes (45): setEmoteHandler(), setTableHandler(), setTempo(), installPawnDefs(), Fit, StageOptions, TILT_RANGE, paintSound() (+37 more)
+### Community 22 - "look.ts"
+Cohesion: 0.27
+Nodes (10): Fit, TILT_RANGE, openThemeSheet(), paint(), bindViewButton(), listeners, onLookChange(), set3d() (+2 more)
 
-### Community 23 - "home.ts"
-Cohesion: 0.09
-Nodes (34): ApiError, ART, gameArt(), gameCards(), screenOf(), AdminDevice, adminLoginDialog(), AdminSession (+26 more)
+### Community 23 - "$"
+Cohesion: 0.05
+Nodes (61): ApiError, ChanceChart, paintSound(), codeField(), lockFor(), paint(), submit(), ART (+53 more)
 
 ### Community 24 - "protocol.ts"
-Cohesion: 0.07
-Nodes (49): AppState, LobbyManagerOptions, clientIp(), lobbyBroadcaster(), LudoSocket, MAX_SOCKETS_PER_IP, MAX_SOCKETS_PER_USER, rooms (+41 more)
+Cohesion: 0.06
+Nodes (50): MAX, UaData, AppState, clientIp(), lobbyBroadcaster(), LudoSocket, MAX_SOCKETS_PER_IP, MAX_SOCKETS_PER_USER (+42 more)
 
-### Community 25 - "esc"
-Cohesion: 0.23
-Nodes (27): api(), adminScreen(), exitAdmin(), guard(), load(), lobbyPasswordDialog(), save(), paintPasswords() (+19 more)
+### Community 25 - "makeBusiness"
+Cohesion: 0.10
+Nodes (20): PieceLayer, makeBusiness(), look(), lookHtml(), paintMiddle(), paintPanel(), pay(), place() (+12 more)
 
 ### Community 26 - "shared/business.ts"
-Cohesion: 0.08
-Nodes (79): anyTrade(), buildings(), CASH_STEPS, deedHtml(), groupName(), inOrder(), offerSide(), paint() (+71 more)
+Cohesion: 0.11
+Nodes (49): buildings(), CASH_STEPS, deedHtml(), groupName(), inOrder(), offerSide(), paint(), btn() (+41 more)
 
 ### Community 27 - "AppError"
-Cohesion: 0.14
-Nodes (7): adminRouter(), idParam(), lobbyParam(), AppError, hashLobbyPassword(), UserService, validateUsername()
+Cohesion: 0.11
+Nodes (19): adminRouter(), idParam(), lobbyParam(), ApiOptions, apiRouter(), codeFits(), requireDevice(), bearer() (+11 more)
 
 ### Community 28 - "lobbyMusic.ts"
 Cohesion: 0.07
 Nodes (14): CROSSFADE_S, LobbyMusic, MUSIC_VOLUME, MusicDeps, MusicLobby, MusicMode, MusicRule, startLobbyMusic() (+6 more)
 
-### Community 29 - "sfu.ts"
-Cohesion: 0.10
-Nodes (16): RFC-6464, SfuConfig, CODECS, HEADER_EXTENSIONS, Member, Slot, SLOTS, VoiceServerOptions (+8 more)
+### Community 29 - "cpu.ts"
+Cohesion: 0.09
+Nodes (20): addTricks(), chooseMove(), CpuMove, Dials, dialsFor(), forward(), sound(), TABLE (+12 more)
 
-### Community 30 - "types.ts"
-Cohesion: 0.10
-Nodes (34): Lobby, LobbyUser, MAX_MEMBERS, FINISHED_RETENTION_MS, BoardSize, BusinessRules, ChessRules, TableKind (+26 more)
+### Community 30 - "lobbies.ts"
+Cohesion: 0.11
+Nodes (28): EmoteHost, MenuView, businessRulesOf(), chessRulesOf(), Lobby, rulesNow(), LobbyUser, MAX_MEMBERS (+20 more)
 
 ### Community 31 - "tests/helpers.ts"
-Cohesion: 0.18
-Nodes (32): HOME, LAP2_FIRST, isGolden(), orbRespawnTurns(), powersOf(), countRoll(), allHome(), applyMove() (+24 more)
+Cohesion: 0.13
+Nodes (47): AwardKey, EMPTY_STATS, gameAwards(), playerStats(), BASE, HOME, LAP2_FIRST, LAP2_LAST (+39 more)
 
 ### Community 32 - "config.ts"
 Cohesion: 0.08
-Nodes (30): ips, DEFAULT_ISP, DEFAULT_PASSWORDS, DEFAULTS, ENV_MAP, IspConfig, loadConfig(), mergeConfig() (+22 more)
+Nodes (25): ips, DEFAULT_ISP, DEFAULT_PASSWORDS, DEFAULTS, ENV_MAP, IspConfig, loadConfig(), mergeConfig() (+17 more)
 
 ### Community 33 - "gameMenu.ts"
-Cohesion: 0.08
-Nodes (38): bindFullscreenButton(), paint(), canFullscreen(), enterFullscreen(), exitFullscreen(), FsDocument, FsElement, installOrientationLock() (+30 more)
+Cohesion: 0.07
+Nodes (46): bindFullscreenButton(), paint(), canFullscreen(), enterFullscreen(), exitFullscreen(), FsDocument, FsElement, installOrientationLock() (+38 more)
 
 ### Community 34 - "setup.sh"
 Cohesion: 0.17
 Nodes (35): add_nvm_to_shell_rc(), apt_update_once(), as_root(), ask(), chrome_runs(), config_get(), config_set_passwords(), confirm() (+27 more)
 
 ### Community 35 - "look.ts"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (10): fitBoard(), reach(), project(), Stage, down(), move(), up(), step() (+2 more)
 
-### Community 36 - "apiRouter"
-Cohesion: 0.12
-Nodes (16): ApiOptions, apiRouter(), requireDevice(), bearer(), DEVICE_COOKIE, Locals, locals(), parseCookies() (+8 more)
-
-### Community 37 - "Color"
-Cohesion: 0.05
-Nodes (79): EmoteHost, MenuView, PublicChess, ChipView, Shell, TableGame, clockText(), MONEY_AWARDS (+71 more)
+### Community 37 - "duel.ts"
+Cohesion: 0.13
+Nodes (27): chessStage(), chessScreen(), PublicChess, Shell, TableGame, applyChess(), BOT_LEVELS, ChessAction (+19 more)
 
 ### Community 38 - "Ludo"
 Cohesion: 0.06
@@ -339,8 +332,8 @@ Cohesion: 0.07
 Nodes (27): BASE, BRIDGE_ANSWER, BRIDGE_ASK, BRIDGE_CHORDS, CHORDS, dry, HARMONY, HOOK (+19 more)
 
 ### Community 40 - "results.ts"
-Cohesion: 0.08
-Nodes (43): durationText(), HistoryPanel, matchCard(), matchTags(), openedMatch, openMatch(), PLACES, playerRow() (+35 more)
+Cohesion: 0.10
+Nodes (34): durationText(), HistoryPanel, matchCard(), matchTags(), openedMatch, openMatch(), PLACES, playerRow() (+26 more)
 
 ### Community 41 - "fakeNet.ts"
 Cohesion: 0.15
@@ -351,20 +344,16 @@ Cohesion: 0.08
 Nodes (8): audio, chunk(), codec, FakeCtx, FakeDecoder, FakeEncoder, Node, pcm()
 
 ### Community 43 - "appFlow.test.ts"
-Cohesion: 0.22
-Nodes (11): appMock, calls, http, tab(), click(), flush(), modalButton(), setupDom() (+3 more)
+Cohesion: 0.14
+Nodes (16): appMock, calls, http, tab(), calls, http, screen(), sock (+8 more)
 
 ### Community 44 - "screens/snakes.ts"
-Cohesion: 0.08
-Nodes (42): PieceLayer, at(), dist(), girth(), ladderLine(), px(), rails(), rail() (+34 more)
+Cohesion: 0.07
+Nodes (45): BoardDice, at(), dist(), girth(), ladderLine(), px(), rails(), rail() (+37 more)
 
 ### Community 45 - "isp.ts"
 Cohesion: 0.15
 Nodes (10): ipv4ToInt(), ipv6ToParts(), IspLookup, IspOptions, IspTables, LOCAL_NETWORK, lookupIn(), parseIp2Asn() (+2 more)
-
-### Community 46 - "SeatedGames"
-Cohesion: 0.09
-Nodes (5): GameManager, SeatedGames, isChessAct(), Ack, matchesSchema()
 
 ### Community 47 - "listenVolumeVoice.test.ts"
 Cohesion: 0.08
@@ -375,32 +364,32 @@ Cohesion: 0.08
 Nodes (3): FakePC, net, sent
 
 ### Community 49 - "Changelog"
-Cohesion: 0.08
-Nodes (23): 1.0.0, 1.5.0, 2.0.0, 2.0.1, 3.1.1, 3.5.0, 4.1.0, 5.1.0 (+15 more)
+Cohesion: 0.07
+Nodes (26): 1.0.0, 1.5.0, 2.0.0, 2.0.1, 2.1.1, 2.3.1, 3.1.1, 3.5.0 (+18 more)
 
-### Community 50 - "emoteUi.ts"
-Cohesion: 0.17
-Nodes (10): Emotes, land(), EMOTE_LIMITS, EmoteId, isReaction(), isThrow(), ReactionId, REACTIONS (+2 more)
+### Community 50 - "play"
+Cohesion: 0.09
+Nodes (27): serverTime(), CodeFieldOptions, Emotes, land(), vibrate(), ALL_SFX, bell(), brass() (+19 more)
 
 ### Community 51 - "FakePC"
 Cohesion: 0.08
-Nodes (4): localRouteText(), FakePC, mock, sent
+Nodes (3): FakePC, mock, sent
 
 ### Community 52 - "powers.test.ts"
-Cohesion: 0.22
-Nodes (14): chooseMove(), boardOf(), createGameState(), GameState, seat(), seededRng(), finished(), make() (+6 more)
+Cohesion: 0.18
+Nodes (20): chooseMove(), summarize(), boardOf(), raidOf(), createGameState(), POWERS, seat(), finished() (+12 more)
 
 ### Community 53 - "reducedMotion"
 Cohesion: 0.24
 Nodes (18): atTempo(), flapMoustache(), float(), fly(), follow(), hop(), hopOnce(), HopOptions (+10 more)
 
-### Community 54 - "voicePanel"
-Cohesion: 0.14
-Nodes (17): eventsOf(), explain(), isHost(), linkDetails(), paint(), stop(), nameOf(), pathOf() (+9 more)
+### Community 54 - "shared/business.ts"
+Cohesion: 0.19
+Nodes (27): advance(), afterLanding(), BankWhy, BID_STEP, BusinessStats, canManage(), Debt, drawCard() (+19 more)
 
-### Community 55 - "client/voice.ts"
-Cohesion: 0.15
-Nodes (24): RFC-8445, send(), LinkReport, Peer, PeerStatus, pickMicAfterChange(), RouteSummary, SfuLink (+16 more)
+### Community 55 - "sfu.ts"
+Cohesion: 0.11
+Nodes (27): RFC-6464, RFC-8445, SfuConfig, CODECS, HEADER_EXTENSIONS, Member, Slot, SLOTS (+19 more)
 
 ### Community 56 - "playbackVolume.test.ts"
 Cohesion: 0.15
@@ -411,44 +400,44 @@ Cohesion: 0.18
 Nodes (17): browserFromHints(), browserFromUa(), clean(), ClientHints, describeDevice(), DeviceDescription, major(), majorMinor() (+9 more)
 
 ### Community 58 - "voiceGate.test.ts"
-Cohesion: 0.17
-Nodes (8): rmsOf(), VoiceGate, VoiceGateOptions, AudioWorkletProcessor, loadRnnoise(), LudoVoice, Rnnoise, feed()
+Cohesion: 0.09
+Nodes (13): canDenoise(), MicChain, micConstraints(), rnnoiseWasm(), micOptions(), rmsOf(), VoiceGate, VoiceGateOptions (+5 more)
 
-### Community 59 - "sound.ts"
-Cohesion: 0.18
-Nodes (18): ALL_SFX, bell(), brass(), buildRoom(), clack(), coins(), mallet(), muteListeners (+10 more)
+### Community 59 - "tables.ts"
+Cohesion: 0.12
+Nodes (19): actionOf(), businessAwards(), chessAwards(), bestOf(), snakesAwards(), SnakesState, BUSINESS_MS, BUSINESS_STEP_MS (+11 more)
 
 ### Community 60 - "client/dice.ts"
-Cohesion: 0.16
-Nodes (11): css(), Dice, diceFaces(), dieChip(), face(), IDLE, PIPS, Pose (+3 more)
+Cohesion: 0.18
+Nodes (10): css(), Dice, diceFaces(), face(), IDLE, PIPS, Pose, SHOW (+2 more)
 
 ### Community 61 - "playEvents"
 Cohesion: 0.24
-Nodes (17): sleep(), renderOrbs(), announceTeams(), burst(), callout(), firstBloodBanner(), name(), heavyLanding() (+9 more)
-
-### Community 62 - "CreateAccess"
-Cohesion: 0.12
-Nodes (9): CreateAccess, CreateGate, verifyLobbyPassword(), alice, bob, carol, make(), onClosed (+1 more)
+Nodes (13): sleep(), basePulse(), burst(), callout(), firstBloodBanner(), heavyLanding(), jolt(), playEvents() (+5 more)
 
 ### Community 63 - "tables.test.ts"
-Cohesion: 0.13
-Nodes (16): BusinessAction, CARDS, JAIL, app, chip(), dice, hint(), ints (+8 more)
+Cohesion: 0.14
+Nodes (14): SnakesAction, app, chip(), dice, hint(), ints, mount(), pub() (+6 more)
 
 ### Community 66 - "chess-content.mts"
 Cohesion: 0.15
 Nodes (11): BANDS, COURSE, FROM, heaps, KEEP, kept, names, openings (+3 more)
 
+### Community 67 - "classicScreen"
+Cohesion: 0.20
+Nodes (12): Solver, classicScreen(), card(), forward(), jump(), keys(), paint(), start() (+4 more)
+
 ### Community 68 - "voiceStats.ts"
-Cohesion: 0.17
-Nodes (11): look(), Endpoint, endpoint(), endpointText(), routeText(), Sample, Stat, streamText() (+3 more)
+Cohesion: 0.09
+Nodes (25): onNetworkChange(), reconnectNow(), send(), LinkReport, Peer, PeerStatus, pickMicAfterChange(), RouteSummary (+17 more)
 
-### Community 69 - "moustache.ts"
-Cohesion: 0.13
-Nodes (15): placeOf(), TokenLayer, attempt(), busy(), cache, centreLine(), f(), halfPath() (+7 more)
+### Community 69 - "Color"
+Cohesion: 0.09
+Nodes (30): boardOutline(), boardSvg(), CROWD_OFFSETS, fanOut(), installPawnDefs(), PAWN_FOOT, Placement, placements() (+22 more)
 
-### Community 70 - "shared/net.ts"
-Cohesion: 0.18
-Nodes (9): Link, NetStatsTracker, NET_HISTORY, NET_PING_INTERVAL_MS, NET_PING_TIMEOUT_MS, PlayerNet, roundPing(), SignalBars (+1 more)
+### Community 70 - "GameState"
+Cohesion: 0.21
+Nodes (5): GameManager, apart(), randomPortals(), free(), GameState
 
 ### Community 71 - "FakeAudioContext"
 Cohesion: 0.15
@@ -458,9 +447,9 @@ Nodes (4): ctx, FakeAudioContext, FakeNode, FakeParam
 Cohesion: 0.12
 Nodes (16): compilerOptions, allowImportingTsExtensions, esModuleInterop, forceConsistentCasingInFileNames, isolatedModules, lib, module, moduleResolution (+8 more)
 
-### Community 73 - "gameManager.ts"
-Cohesion: 0.12
-Nodes (15): Forced, LiveGame, BASE_EXIT_HOPS, SCHEMAS, TOKENS_PER_PLAYER, FIRST_BLOOD_MS, FLOAT_PUSH_MS, FLOAT_STEP_MS (+7 more)
+### Community 73 - "game.ts"
+Cohesion: 0.06
+Nodes (48): cache, centreLine(), f(), halfPath(), installMoustacheDefs(), LEVELS, MOUSTACHE_Y, moustacheSvg() (+40 more)
 
 ### Community 74 - "compilerOptions"
 Cohesion: 0.13
@@ -471,68 +460,64 @@ Cohesion: 0.18
 Nodes (11): app, astroGame(), mount(), newGame(), powerGame(), pub(), resync(), seat() (+3 more)
 
 ### Community 76 - "RelayPlayer"
-Cohesion: 0.18
+Cohesion: 0.14
 Nodes (4): transportName(), routesIn(), talkLevel(), RelayPlayer
 
 ### Community 77 - "Worker"
 Cohesion: 0.31
 Nodes (3): EngineError, Worker, gone()
 
-### Community 78 - "powers.ts"
-Cohesion: 0.18
-Nodes (19): Added, HIDDEN, raidProgress(), eventsFor(), hiddenFrom(), initialOrbs(), nextRandom(), pick() (+11 more)
+### Community 78 - "TableGames"
+Cohesion: 0.25
+Nodes (4): TableGames, TableEvent, TableState, tableView()
 
-### Community 79 - ".onDevicesChanged"
-Cohesion: 0.14
-Nodes (6): canDenoise(), MicChain, micConstraints(), rnnoiseWasm(), onNetworkChange(), micOptions()
+### Community 79 - "DeviceService"
+Cohesion: 0.16
+Nodes (4): DeviceService, hashToken(), newToken(), SessionService
 
 ### Community 80 - "RelaySender"
-Cohesion: 0.19
-Nodes (4): Incoming, opusConfig(), RelaySender, relaySupport()
+Cohesion: 0.24
+Nodes (3): opusConfig(), RelaySender, relaySupport()
 
 ### Community 81 - "onHold"
-Cohesion: 0.33
-Nodes (10): onHold(), arm(), cancel(), disarm(), fire(), move(), onClick(), onContextMenu() (+2 more)
+Cohesion: 0.23
+Nodes (12): HOLD_MS, HoldOptions, onHold(), arm(), cancel(), disarm(), fire(), move() (+4 more)
 
-### Community 82 - "abandonVote.test.ts"
-Cohesion: 0.31
-Nodes (8): ABANDON_VOTE_MS, AbandonVoteOptions, Running, AbandonVote, AbandonVoteEnd, alice, bob, carol
+### Community 82 - "types.ts"
+Cohesion: 0.06
+Nodes (36): ABANDON_VOTE_MS, AbandonVoteOptions, Running, LobbyManagerOptions, Channel, Member, VoiceManagerOptions, TableKind (+28 more)
 
-### Community 83 - "BASE"
-Cohesion: 0.17
-Nodes (21): AwardKey, EMPTY_STATS, gameAwards(), playerStats(), BASE, LAP2_LAST, HOP_MS, hopMs() (+13 more)
+### Community 83 - "rollUpdate.test.ts"
+Cohesion: 0.23
+Nodes (13): GameManagerOptions, GameUpdate, RollUpdate, applyRollUpdate(), rollUpdateOf(), GameEvent, PublicGameState, clients (+5 more)
 
 ### Community 84 - "chess.test.ts"
-Cohesion: 0.22
-Nodes (12): app, click(), man(), moveMan(), play(), q(), sounds, text() (+4 more)
+Cohesion: 0.20
+Nodes (13): app, click(), man(), moveMan(), play(), q(), sounds, text() (+5 more)
 
 ### Community 85 - "generateBoard"
 Cohesion: 0.33
 Nodes (7): generateBoard(), at(), homeCol(), pt(), square(), th(), numbers()
 
-### Community 86 - "dependencies"
-Cohesion: 0.15
-Nodes (13): dependencies, express@^5.3.0, helmet@^8.3.0, @jitsi/rnnoise-wasm@^0.2.1, selfsigned@^5.5.0, socket.io@^4.8.4, stockfish@10.0.2, werift@^0.25.2 (+5 more)
+### Community 86 - "tableGames.ts"
+Cohesion: 0.19
+Nodes (10): cryptoDice(), DiceFn, BOT_BATTLE_THINK_MS, LiveGame, isChessAct(), LiveTable, PHASE_TIME, TableGamesOptions (+2 more)
 
-### Community 87 - "vitest"
-Cohesion: 0.08
-Nodes (16): MAX, UaData, migrate(), MIGRATIONS, openDb(), DeviceInfo, SWAP_REQUEST_MS, [alice, bob, carol] (+8 more)
+### Community 87 - "context.ts"
+Cohesion: 0.06
+Nodes (29): Locals, DB, migrate(), MIGRATIONS, openDb(), HISTORY_PAGE, MatchHistory, CreateSource (+21 more)
 
 ### Community 88 - "openTrade"
-Cohesion: 0.26
-Nodes (8): onAct(), openDeeds(), openTrade(), clamp(), offer(), others(), paint(), worth()
+Cohesion: 0.23
+Nodes (9): onAct(), openDeeds(), openTrade(), clamp(), offer(), others(), paint(), worth() (+1 more)
 
 ### Community 89 - "3.0.0"
 Cohesion: 0.33
 Nodes (6): 3.0.0, Added, Changed, Fixed, Not done, Tests
 
 ### Community 90 - "onTokenTap"
-Cohesion: 0.27
-Nodes (11): chooseStacked(), chooseWay(), answer(), victimsOf(), wayOf(), moveIntent(), moveToken(), myMovable() (+3 more)
-
-### Community 91 - "package.json"
-Cohesion: 0.20
-Nodes (9): description, vite@^8.3.5, engines, node, name, private, type, version (+1 more)
+Cohesion: 0.24
+Nodes (14): chooseStacked(), chooseWay(), answer(), victimsOf(), wayOf(), name(), moveIntent(), moveToken() (+6 more)
 
 ### Community 92 - "Knowledge base (Graphify)"
 Cohesion: 0.40
@@ -550,9 +535,9 @@ Nodes (5): 2.4.0, Added, Changed, Fixed, Tests
 Cohesion: 0.40
 Nodes (5): 3.2.0, Added, Changed, Fixed, Tests
 
-### Community 96 - "installKeyboardAvoidance"
-Cohesion: 0.50
-Nodes (3): installKeyboardAvoidance(), reveal(), sync()
+### Community 96 - "voice.e2e.ts"
+Cohesion: 0.19
+Nodes (8): SHOTS, makeVoiceWav(), fan(), rand(), pcm(), SAMPLES, VOICE_WAV_TIMES, WAV
 
 ### Community 98 - "1.2.0"
 Cohesion: 0.50
@@ -626,41 +611,41 @@ Nodes (3): 1.7.0, Added, Changed
 Cohesion: 0.67
 Nodes (3): 1.8.0, Added, Changed
 
-### Community 116 - "2.1.1"
-Cohesion: 0.67
-Nodes (3): 2.1.1, Fixed, Tests
+### Community 116 - "server/gate.ts"
+Cohesion: 0.22
+Nodes (7): codeBanner(), formatCode(), Gate, GateOptions, IpRecord, LOCKOUT_MINUTES, VerifyResult
 
-### Community 117 - "2.3.1"
-Cohesion: 0.67
-Nodes (3): 2.3.1, Fixed, Tests
+### Community 117 - "features.e2e.ts"
+Cohesion: 0.29
+Nodes (6): centre(), hold(), sleep(), View, view(), VIEWS
 
 ### Community 118 - "2.5.1"
 Cohesion: 0.67
 Nodes (3): 2.5.1, Added, Tests
 
-### Community 119 - "tests/voice.test.ts"
-Cohesion: 0.27
-Nodes (7): Channel, Member, VoiceManagerOptions, VoiceJoined, DEFAULT_VOICE_BITRATE, VOICE_BITRATES, VoiceState
+### Community 119 - "chess.e2e.ts"
+Cohesion: 0.28
+Nodes (4): move(), SHAPES, spot(), touch()
+
+### Community 120 - "rolls.ts"
+Cohesion: 0.28
+Nodes (8): matchStats(), MIN_ROLLS_FOR_LUCK, NO_ROLLS, normalRange(), rollCounts(), rollOutliers(), rollShares(), UNUSUAL_SD
 
 ### Community 122 - "picker.test.ts"
-Cohesion: 0.20
-Nodes (5): GAME_KINDS, resetNet(), rng, SEATS, shown
-
-### Community 123 - "appFlow.test.ts"
 Cohesion: 0.22
-Nodes (5): calls, http, screen(), sock, waitFor()
+Nodes (4): replies, rng, SEATS, shown
 
-### Community 124 - "reactions.test.ts"
-Cohesion: 0.31
-Nodes (7): pickReaction(), Reaction, REACTION_MS, ReactionKind, REACTIONS, tokenEmoji(), COUNTED
+### Community 123 - "4.1.0"
+Cohesion: 0.67
+Nodes (3): 4.1.0, Changed, Fixed
+
+### Community 124 - "6.3.0"
+Cohesion: 0.67
+Nodes (3): 6.3.0, Changed, Fixed
 
 ### Community 125 - "screens.test.ts"
-Cohesion: 0.28
-Nodes (7): replies, sentOf(), chip(), lobby(), member(), seatOf(), shown
-
-### Community 127 - "gateScreen"
-Cohesion: 0.60
-Nodes (4): gateScreen(), lockFor(), paint(), submit()
+Cohesion: 0.19
+Nodes (9): installKeyboardAvoidance(), reveal(), sync(), resetNet(), chip(), lobby(), member(), seatOf() (+1 more)
 
 ### Community 128 - "3.4.0"
 Cohesion: 0.67
@@ -672,23 +657,23 @@ Nodes (3): 6.0.0, Added, Changed
 
 ## Knowledge Gaps
 - **2 isolated node(s):** `RFC-6464`, `RFC-8445`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 861 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 864 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `server/chess/school.ts`, `gameScreen`, `chess/rules.ts`, `chess.test.ts`, `el`, `vitest`, `Color`, `shared/snakes.ts`, `server.ts`, `attachSocketHandlers`, `screens/business.ts`, `e2e/helpers.ts`, `devDependencies`, `protocol.ts`, `shared/business.ts`, `lobbyMusic.ts`, `sfu.ts`, `types.ts`, `tests/helpers.ts`, `config.ts`, `gameMenu.ts`, `Color`, `results.ts`, `fakeNet.ts`, `audioPipeline.test.ts`, `appFlow.test.ts`, `isp.ts`, `listenVolumeVoice.test.ts`, `FakePC`, `FakePC`, `powers.test.ts`, `client/voice.ts`, `playbackVolume.test.ts`, `device.ts`, `voiceGate.test.ts`, `CreateAccess`, `tables.test.ts`, `voiceStats.ts`, `FakeAudioContext`, `game.test.ts`, `powers.ts`, `abandonVote.test.ts`, `BASE`, `chess.test.ts`, `package.json`, `tests/voice.test.ts`, `picker.test.ts`, `appFlow.test.ts`, `reactions.test.ts`, `screens.test.ts`?**
-  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+- **Why does `vitest` connect `config.ts` to `server/chess/school.ts`, `gameScreen`, `chess/rules.ts`, `chess/rules.ts`, `el`, `vitest`, `Color`, `shared/snakes.ts`, `shared/rules.ts`, `e2e/helpers.ts`, `package.json`, `protocol.ts`, `shared/business.ts`, `lobbyMusic.ts`, `tests/helpers.ts`, `gameMenu.ts`, `duel.ts`, `results.ts`, `fakeNet.ts`, `audioPipeline.test.ts`, `appFlow.test.ts`, `screens/snakes.ts`, `isp.ts`, `listenVolumeVoice.test.ts`, `FakePC`, `FakePC`, `powers.test.ts`, `sfu.ts`, `playbackVolume.test.ts`, `device.ts`, `voiceGate.test.ts`, `tables.ts`, `tables.test.ts`, `voiceStats.ts`, `FakeAudioContext`, `game.ts`, `game.test.ts`, `types.ts`, `rollUpdate.test.ts`, `chess.test.ts`, `tableGames.ts`, `context.ts`, `voice.e2e.ts`, `features.e2e.ts`, `chess.e2e.ts`, `picker.test.ts`, `screens.test.ts`?**
+  _High betweenness centrality (0.137) - this node is a cross-community bridge._
 - **Are the 8 inferred relationships involving `gameScreen()` (e.g. with `main.ts` and `.destroy()`) actually correct?**
   _`gameScreen()` has 8 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-6464`, `RFC-8445` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server/chess/school.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.05096887844979448 - nodes in this community are weakly interconnected._
-- **Why does `$` connect `$` to `server/chess/school.ts`, `gameScreen`, `chess/rules.ts`, `app.ts`, `el`, `ChessBoard`, `trainingScreen`, `screens/business.ts`, `business.test.ts`, `tableShell.ts`, `home.ts`, `esc`, `shared/business.ts`, `sfu.ts`, `types.ts`, `gameMenu.ts`, `Color`, `results.ts`, `appFlow.test.ts`, `screens/snakes.ts`, `emoteUi.ts`, `sound.ts`, `client/dice.ts`, `playEvents`, `openTrade`, `onTokenTap`, `openBubbleAt`, `screens.test.ts`, `gateScreen`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
+  _Cohesion score 0.04509688784497945 - nodes in this community are weakly interconnected._
+- **Why does `$` connect `$` to `server/chess/school.ts`, `gameScreen`, `app.ts`, `chess/rules.ts`, `el`, `ChessBoard`, `trainingScreen`, `esc`, `screens/business.ts`, `business.test.ts`, `look.ts`, `makeBusiness`, `shared/business.ts`, `gameMenu.ts`, `duel.ts`, `results.ts`, `appFlow.test.ts`, `screens/snakes.ts`, `play`, `client/dice.ts`, `playEvents`, `Color`, `game.ts`, `types.ts`, `openTrade`, `onTokenTap`, `openBubbleAt`, `screens.test.ts`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
 - **Should `gameScreen` be split into smaller, more focused modules?**
-  _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
-- **Why does `Added` connect `powers.ts` to `Changelog`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
+- **Why does `Added` connect `shared/rules.ts` to `4.1.0`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._

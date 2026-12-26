@@ -117,12 +117,22 @@ export function adminRouter(ctx: Ctx): express.Router {
     res.json({ ok: true });
   });
 
+  // Closes the chess school on a device; it needs the learning code again.
+  r.delete('/devices/:id/learning', (req, res) => {
+    ctx.devices.setLearning(idParam(req.params.id), null);
+    res.json({ ok: true });
+  });
+
   r.get('/code', (_req, res) => {
-    res.json({ code: ctx.gate.current });
+    res.json({ code: ctx.gate.current, learning: ctx.learningGate.current });
   });
 
   r.post('/code/rotate', (_req, res) => {
     res.json({ code: ctx.gate.rotate('manual') });
+  });
+
+  r.post('/learning-code/rotate', (_req, res) => {
+    res.json({ code: ctx.learningGate.rotate('manual') });
   });
 
   return r;

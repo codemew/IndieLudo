@@ -18,7 +18,11 @@ export interface Device {
   ip_first_seen: string;
   verified_at: number;
   last_seen: number;
+  /** When it entered the learning code, if it did. */
+  learning_at: number | null;
 }
+
+const DEVICE_COLUMNS = 'id, user_agent, ip_first_seen, verified_at, last_seen, learning_at';
 
 /** A device that passed the access gate once. Independent of user accounts and code rotation. */
 export class DeviceService {
@@ -34,14 +38,14 @@ export class DeviceService {
 
   get(id: number): Device | undefined {
     return this.db
-      .prepare('SELECT id, user_agent, ip_first_seen, verified_at, last_seen FROM devices WHERE id = ?')
+      .prepare(`SELECT ${DEVICE_COLUMNS} FROM devices WHERE id = ?`)
       .get(id) as Device | undefined;
   }
 
   resolve(token: string | undefined | null, now = Date.now()): Device | undefined {
     if (!token || token.length > 128) return undefined;
     const device = this.db
-      .prepare('SELECT id, user_agent, ip_first_seen, verified_at, last_seen FROM devices WHERE token_hash = ?')
+      .prepare(`SELECT ${DEVICE_COLUMNS} FROM devices WHERE token_hash = ?`)
       .get(hashToken(token)) as Device | undefined;
     if (device) this.db.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').run(now, device.id);
     return device;
@@ -49,8 +53,19 @@ export class DeviceService {
 
   list(): Device[] {
     return this.db
-      .prepare('SELECT id, user_agent, ip_first_seen, verified_at, last_seen FROM devices ORDER BY last_seen DESC')
+      .prepare(`SELECT ${DEVICE_COLUMNS} FROM devices ORDER BY last_seen DESC`)
       .all() as unknown as Device[];
+  }
+
+  /** The chess school is open on this device: it entered the learning code once. A new code doesn't change that. */
+  canLearn(id: number): boolean {
+    return this.get(id)?.learning_at != null;
+  }
+
+  /** `at`: when it entered the learning code; null closes the school on it again. */
+  setLearning(id: number, at: number | null): void {
+    const r = this.db.prepare('UPDATE devices SET learning_at = ? WHERE id = ?').run(at, id);
+    if (r.changes === 0) throw new AppError('NOT_FOUND', 404);
   }
 
   revoke(id: number): void {

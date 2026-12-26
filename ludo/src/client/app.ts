@@ -65,7 +65,7 @@ export async function enterApp(): Promise<void> {
     go('signup');
     return;
   }
-  let me: { user: PublicUser | null; isAdmin: boolean };
+  let me: { user: PublicUser | null; isAdmin: boolean; learning?: boolean };
   try {
     me = await api('GET', '/me');
   } catch (e) {
@@ -77,7 +77,7 @@ export async function enterApp(): Promise<void> {
     go('offline');
     return;
   }
-  update({ user: me.user, isAdmin: me.isAdmin });
+  update({ user: me.user, isAdmin: me.isAdmin, learning: Boolean(me.learning) });
   if (!me.user) {
     go('admin');
     return;
@@ -321,7 +321,7 @@ export function signOut(message?: string): void {
   disconnect();
   storage.remove(KEYS.session);
   storage.remove(KEYS.lastGame);
-  update({ user: null, isAdmin: false, forcedRoll: null, lobby: null, game: null, school: null, training: null, voice: null, net: null, lobbies: [], onlineUsers: [] });
+  update({ user: null, isAdmin: false, learning: false, forcedRoll: null, lobby: null, game: null, school: null, training: null, voice: null, net: null, lobbies: [], onlineUsers: [] });
   go('signup');
   if (message) toast(message, 'error', 3500);
 }

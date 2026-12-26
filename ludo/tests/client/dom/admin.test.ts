@@ -33,9 +33,11 @@ beforeAll(async () => {
   router.register('home', () => {});
   http['GET /api/admin/users'] = () => [200, [{ id: 1, username: 'alice', created_at: 0, last_seen: Date.now() - 30_000, games_played: 4, wins: 1 }, { id: 2, username: 'bob', created_at: 0, last_seen: Date.now() - 2 * DAY, games_played: 0, wins: 0 }]];
   http['GET /api/admin/lobbies'] = () => [200, [{ id: 'L1', name: 'Fam', hostName: 'alice', status: 'playing', players: 3, watching: 1, teams: true, createdAt: Date.now() - 3_600_000, members: [{ username: 'alice', isBot: false, connected: true }, { username: 'Bot Red', isBot: true, connected: true }, { username: 'zed', isBot: false, connected: false, watching: true }] }]];
-  http['GET /api/admin/devices'] = () => [200, [{ id: 7, user_agent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130', ip_first_seen: '192.168.2.5', verified_at: 0, last_seen: Date.now() - 7_200_000 }]];
+  http['GET /api/admin/devices'] = () => [200, [{ id: 7, user_agent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130', ip_first_seen: '192.168.2.5', verified_at: 0, last_seen: Date.now() - 7_200_000, learning_at: 5 }, { id: 8, user_agent: 'curl', ip_first_seen: '192.168.2.6', verified_at: 0, last_seen: 0, learning_at: null }]];
   http['GET /api/admin/sessions'] = () => [200, [{ id: 9, user_id: 1, username: 'alice', device_id: 7, is_admin: 1, user_agent: 'Mozilla/5.0 (iPhone) CriOS/120', last_seen: Date.now() }, { id: 10, user_id: null, username: null, device_id: 8, is_admin: 1, user_agent: 'curl', last_seen: Date.now() }]];
-  http['GET /api/admin/code'] = () => [200, { code: '123456' }];
+  http['GET /api/admin/code'] = () => [200, { code: '123456', learning: '777888' }];
+  http['POST /api/admin/learning-code/rotate'] = () => [200, { code: '999000' }];
+  http['DELETE /api/admin/devices/7/learning'] = () => [200, { ok: true }];
   http['POST /api/admin/code/rotate'] = () => [200, { code: '654321' }];
   for (const k of ['DELETE /api/admin/users/2', 'DELETE /api/admin/lobbies/L1', 'DELETE /api/admin/devices/7', 'DELETE /api/admin/sessions/9', 'PATCH /api/admin/users/1', 'POST /api/admin/logout']) http[k] = () => [200, { ok: true }];
 });
@@ -93,6 +95,14 @@ describe('the admin panel', () => {
     expect(toasts()).toContain('Lobby closed');
     await tab('devices');
     expect(panel().textContent).toContain('Android 14 · Chrome');
+    // Only one of the two has entered the learning code; there it can be taken back.
+    expect(panel().querySelectorAll('[data-act=learning]')).toHaveLength(1);
+    expect(panel().querySelector('li[data-id="7"] b')!.textContent).toContain('🦉');
+    click('[data-act=learning]', panel());
+    await flush(10);
+    modalButton('Stop learning');
+    await flush(30);
+    expect(calls).toContain('DELETE /api/admin/devices/7/learning');
     click('.chip-danger', panel());
     await flush(10);
     modalButton('Revoke');
@@ -109,8 +119,14 @@ describe('the admin panel', () => {
   it('the access code, regenerated', async () => {
     await tab('code');
     expect(document.querySelector('#code')!.textContent).toBe('123 456');
-    click('#rotate');
+    click('#new-code');
     await flush(30);
+    expect(document.querySelector('#code')!.textContent).toBe('654 321');
+    // The learning code beside it, with a button of its own.
+    expect(document.querySelector('#learning-code')!.textContent).toBe('777 888');
+    click('#new-learning-code');
+    await flush(30);
+    expect(document.querySelector('#learning-code')!.textContent).toBe('999 000');
     expect(document.querySelector('#code')!.textContent).toBe('654 321');
   });
 

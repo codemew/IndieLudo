@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.3.0
+
+### Changed
+- **The chess school opens with a learning code** instead of the admin login. Everyone sees *Learn against the computer* again; tapping it asks for a 6-digit code, once on each device. Only admins can see the code, in the admin panel under **Codes**. Like the access code it is new at every start of the server, when an admin makes a new one, and after too many wrong tries; devices that entered it stay open. Admins enter it like everyone else.
+- **An admin can take it back:** admin panel → Devices → **Stop learning**. 🦉 marks the devices that have it. Nothing learned is lost.
+- `POST /api/learning/unlock {code}`, `learning` in `GET /api/me` and `GET /api/admin/code`, `POST /api/admin/learning-code/rotate`, `DELETE /api/admin/devices/:id/learning`. The database is updated by itself at the first start.
+
+### Fixed
+- **Admin panel: the button for a new access code was never visible.** It shared its name with the notice that asks to turn the phone, which is hidden.
+
 ## 6.2.1
 
 ### Fixed

@@ -290,6 +290,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     ispOf: (ip) => isp?.lookup(ip) ?? '',
   });
   const gate = new Gate({ ...config.gate, onRotate: opts.onGateRotate });
+  const learningGate = new Gate({ ...config.gate, onRotate: (_code, reason) => reason === 'brute-force' && log('[gate] WARNING: too many wrong learning codes; there is a new one (admin panel, Codes).') });
 
   lobbies.load();
   const restored = games.restore() + tables.restore();
@@ -310,6 +311,7 @@ export async function startServer(config: Config, opts: StartOptions = {}): Prom
     history: new MatchHistory(db),
     votes,
     gate,
+    learningGate,
     lobbies,
     games,
     tables,

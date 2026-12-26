@@ -29,6 +29,8 @@ export interface Ctx {
   history: MatchHistory;
   votes: AbandonVotes;
   gate: Gate;
+  /** The learning code: opens the chess school on a device. Shown to admins only, never printed. */
+  learningGate: Gate;
   lobbies: LobbyManager;
   games: GameManager;
   /** Snakes & Ladders and Business. */

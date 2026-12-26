@@ -619,14 +619,17 @@ describe('lessons', () => {
   });
 });
 
-describe('no longer an admin', () => {
+describe('closed again by an admin', () => {
   it('the server refuses, and the way leads home, whatever was still known here', async () => {
     await toSchool();
     router.go('home');
-    replies['chess:home'] = () => ({ ok: false, error: 'FORBIDDEN' });
+    store.update({ learning: true });
+    replies['chess:home'] = () => ({ ok: false, error: 'LEARNING_LOCKED' });
     router.go('school');
     await until('home', () => router.currentScreen() === 'home');
-    expect(app.errors).toEqual(['FORBIDDEN']);
+    expect(app.errors).toEqual(['LEARNING_LOCKED']);
+    // The next time the code is asked for.
+    expect(store.state).toMatchObject({ learning: false, school: null, training: null });
   });
 });
 

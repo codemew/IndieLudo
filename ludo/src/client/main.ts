@@ -36,20 +36,20 @@ register('game', gameScreen);
 register('snakes', snakesScreen);
 register('business', businessScreen);
 register('chess', chessScreen);
-// The chess school is for admins only. With its books it is as big as all the rest together, so it is loaded when one of them goes there.
-register('school', forAdmins(() => import('./screens/school.js').then((m) => m.schoolScreen)));
-register('training', forAdmins(() => import('./screens/training.js').then((m) => m.trainingScreen)));
-register('lesson', forAdmins(() => import('./screens/lesson.js').then((m) => m.lessonScreen)));
-register('drill', forAdmins(() => import('./screens/drill.js').then((m) => m.drillScreen)));
-register('classic', forAdmins(() => import('./screens/classic.js').then((m) => m.classicScreen)));
+// The chess school is open on devices that entered the learning code. With its books it is as big as all the rest together, so it is loaded when someone goes there.
+register('school', forLearners(() => import('./screens/school.js').then((m) => m.schoolScreen)));
+register('training', forLearners(() => import('./screens/training.js').then((m) => m.trainingScreen)));
+register('lesson', forLearners(() => import('./screens/lesson.js').then((m) => m.lessonScreen)));
+register('drill', forLearners(() => import('./screens/drill.js').then((m) => m.drillScreen)));
+register('classic', forLearners(() => import('./screens/classic.js').then((m) => m.classicScreen)));
 register('results', resultsScreen);
 register('match', matchScreen);
 register('admin', adminScreen);
 
-/** A screen for admins, whose code comes when it is first shown. (The server refuses everyone else anyway.) */
-function forAdmins(load: () => Promise<ScreenFn>): ScreenFn {
+/** A screen of the chess school, whose program comes when it is first shown. (Without the learning code the server refuses it anyway.) */
+function forLearners(load: () => Promise<ScreenFn>): ScreenFn {
   return (root, params) => {
-    if (!state.isAdmin) return void queueMicrotask(() => go('home'));
+    if (!state.learning) return void queueMicrotask(() => go('home'));
     let gone = false;
     let cleanup: (() => void) | void;
     root.innerHTML = '<div class="empty"><span class="spinner"></span></div>';

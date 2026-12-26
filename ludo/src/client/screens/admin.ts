@@ -30,6 +30,8 @@ interface AdminDevice {
   ip_first_seen: string;
   verified_at: number;
   last_seen: number;
+  /** When it entered the learning code, if it did. */
+  learning_at?: number | null;
 }
 
 /** Short, readable device label from a user agent string. */
@@ -89,7 +91,7 @@ export function adminScreen(root: HTMLElement): void {
       <button data-tab="passwords">Passwords</button>
       <button data-tab="devices">Devices</button>
       <button data-tab="sessions">Sessions</button>
-      <button data-tab="code">Code</button>
+      <button data-tab="code">Codes</button>
     </nav>
     <section class="admin-body" id="panel"></section>`;
   const panel = $(root, '#panel');
@@ -110,8 +112,7 @@ export function adminScreen(root: HTMLElement): void {
     } catch {
       /* ignore */
     }
-    // The chess school is an admin's: what is known of it here goes, too.
-    update({ isAdmin: false, school: null, training: null });
+    update({ isAdmin: false });
     if (state.user) go('home');
     else signOut();
   }
@@ -397,13 +398,13 @@ export function adminScreen(root: HTMLElement): void {
     if (!devices) return;
     if (tab !== 'devices') return;
     panel.innerHTML = `
-      <p class="muted small">Devices that entered the access code. Revoking one makes it enter the code again.</p>
+      <p class="muted small">Devices that entered the access code. Revoking one makes it enter the code again. 🦉 marks those that entered the learning code, too.</p>
       <ul class="admin-list">${devices
         .map(
           (d) => `
         <li data-id="${d.id}">
-          <div class="row-main"><b>${esc(deviceLabel(d.user_agent))}</b><span class="muted small">#${d.id} · ${esc(d.ip_first_seen)} · seen ${timeAgo(d.last_seen)}</span></div>
-          <div class="row-actions"><button class="chip chip-danger">Revoke device</button></div>
+          <div class="row-main"><b>${esc(deviceLabel(d.user_agent))}${d.learning_at ? ' 🦉' : ''}</b><span class="muted small">#${d.id} · ${esc(d.ip_first_seen)} · seen ${timeAgo(d.last_seen)}</span></div>
+          <div class="row-actions">${d.learning_at ? '<button class="chip" data-act="learning">Stop learning</button>' : ''}<button class="chip chip-danger">Revoke device</button></div>
         </li>`,
         )
         .join('')}</ul>`;
@@ -412,6 +413,14 @@ export function adminScreen(root: HTMLElement): void {
       b.onclick = async () => {
         if (!(await confirmDialog('Revoke device?', 'It will be signed out and must enter the access code again.', 'Revoke', true))) return;
         if (await guard(() => api('DELETE', `/admin/devices/${id}`))) toast('Device revoked', 'success');
+        void renderDevices();
+      };
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-act=learning]').forEach((b) => {
+      const id = Number(b.closest('li')!.dataset.id);
+      b.onclick = async () => {
+        if (!(await confirmDialog('Stop learning on this device?', 'The chess school closes on it until the learning code is entered again. Nothing learned is lost.', 'Stop learning', true))) return;
+        if (await guard(() => api('DELETE', `/admin/devices/${id}/learning`))) toast('The learning code is needed again there', 'success');
         void renderDevices();
       };
     });
@@ -442,7 +451,7 @@ export function adminScreen(root: HTMLElement): void {
   }
 
   async function renderCode(): Promise<void> {
-    const r = await guard(() => api<{ code: string }>('GET', '/admin/code'));
+    const r = await guard(() => api<{ code: string; learning: string }>('GET', '/admin/code'));
     if (!r) return;
     if (tab !== 'code') return;
     const paint = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
@@ -451,15 +460,24 @@ export function adminScreen(root: HTMLElement): void {
         <p class="muted">Current access code</p>
         <div class="code-big" id="code">${paint(r.code)}</div>
         <p class="muted small">New devices need this once. Devices that already entered a code stay verified when it changes.</p>
-        <button class="btn btn-primary" id="rotate">Regenerate code</button>
+        <button class="btn btn-primary" id="new-code">Regenerate code</button>
+      </div>
+      <div class="code-card">
+        <p class="muted">🦉 Current learning code</p>
+        <div class="code-big" id="learning-code">${paint(r.learning)}</div>
+        <p class="muted small">Opens the chess school (♟️ Chess → Learn against the computer) on a device, once. Only admins can see it. It changes at every start of the server and when you make a new one; devices that already entered it stay open.</p>
+        <button class="btn btn-primary" id="new-learning-code">Regenerate learning code</button>
       </div>`;
-    $(panel, '#rotate').onclick = async () => {
-      const n = await guard(() => api<{ code: string }>('POST', '/admin/code/rotate'));
-      if (n) {
-        $(panel, '#code').textContent = paint(n.code);
+    const renew = (button: string, url: string, shown: string) => {
+      $(panel, button).onclick = async () => {
+        const n = await guard(() => api<{ code: string }>('POST', url));
+        if (!n) return;
+        $(panel, shown).textContent = paint(n.code);
         toast('New code generated', 'success');
-      }
+      };
     };
+    renew('#new-code', '/admin/code/rotate', '#code');
+    renew('#new-learning-code', '/admin/learning-code/rotate', '#learning-code');
   }
 
   void load();

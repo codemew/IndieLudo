@@ -10,6 +10,8 @@ export interface AppState {
    */
   user: { id: number; username: string; avatar?: string; gamesPlayed?: number; wins?: number; canCreate?: boolean; showDevice?: boolean } | null;
   isAdmin: boolean;
+  /** This device has entered the learning code: the chess school is open on it. */
+  learning: boolean;
   /** Admins only: the roll set for my next turn (a test aid); null = chance. Only my own phone ever hears of it. */
   forcedRoll: { gameId: string; value: number } | null;
   /** A vote to abandon my game, while it runs. */
@@ -39,6 +41,7 @@ export interface AppState {
 export const state: AppState = {
   user: null,
   isAdmin: false,
+  learning: false,
   forcedRoll: null,
   abandonVote: null,
   lobbies: [],

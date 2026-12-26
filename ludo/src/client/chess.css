@@ -1494,3 +1494,21 @@
   margin-bottom: calc(-16px - var(--sab));
   background: linear-gradient(transparent, var(--bg-2) 12px);
 }
+
+/* The learning code: asked for once on each device. */
+.learning-lock {
+  text-align: center;
+}
+.learning-lock .big-emoji {
+  font-size: 52px;
+  line-height: 1.25;
+  animation: none;
+}
+.learning-lock .otp {
+  margin: 14px auto 4px;
+}
+.way-lock {
+  display: block;
+  margin-top: 4px;
+  color: var(--accent);
+}

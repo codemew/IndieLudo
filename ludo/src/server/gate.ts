@@ -22,9 +22,11 @@ interface IpRecord {
 }
 
 /**
- * The 6-digit access code printed in the terminal at startup. It lives only in memory;
- * devices that pass it get a permanent device token (see DeviceService), so rotating the
- * code never affects devices that are already verified.
+ * A 6-digit code that lives only in memory: a new one at every start, and whenever an admin asks for
+ * one or too many wrong ones are tried. There are two of them. The access code is printed in the
+ * terminal; devices that pass it get a permanent device token (see DeviceService). The learning code
+ * opens the chess school on a device, and only admins can see it, in their panel. A new code never
+ * affects devices that have entered the one before.
  */
 export class Gate {
   private code: string;

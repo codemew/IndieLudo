@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { adminRouter } from './admin.js';
 import type { Ctx } from './context.js';
 import { AppError } from './errors.js';
+import type { Gate } from './gate.js';
 import { isAvatarId } from '../shared/avatars.js';
 import { safeEqual } from './lobbies.js';
 import { RateLimiter } from './rateLimit.js';
@@ -101,15 +102,19 @@ export function apiRouter(ctx: Ctx, opts: ApiOptions = {}): express.Router {
     res.json({ verified: Boolean(l.device), deviceToken: l.deviceFromCookieOnly ? l.deviceToken : undefined });
   });
 
-  api.post('/gate/verify', async (req, res) => {
+  /** Tries a code; a wrong one is answered here (with `status`), and false comes back. */
+  const codeFits = async (gate: Gate, req: Request, res: Response, status: number): Promise<boolean> => {
     const started = Date.now();
-    const result = ctx.gate.verify(req.body?.code, req.ip ?? '');
+    const result = gate.verify(req.body?.code, req.ip ?? '');
     await sleep(Math.max(0, gateDelayMs - (Date.now() - started)));
-    if (!result.ok) {
-      if (result.retryAfterSec) res.set('Retry-After', String(result.retryAfterSec));
-      res.status(result.retryAfterSec ? 429 : 401).json({ error: 'INVALID_CODE', retryAfterSec: result.retryAfterSec });
-      return;
-    }
+    if (result.ok) return true;
+    if (result.retryAfterSec) res.set('Retry-After', String(result.retryAfterSec));
+    res.status(result.retryAfterSec ? 429 : status).json({ error: 'INVALID_CODE', retryAfterSec: result.retryAfterSec });
+    return false;
+  };
+
+  api.post('/gate/verify', async (req, res) => {
+    if (!(await codeFits(ctx.gate, req, res, 401))) return;
     const { token } = ctx.devices.create(req.get('user-agent') ?? '', req.ip ?? '');
     setDeviceCookie(req, res, token);
     res.json({ deviceToken: token });
@@ -156,8 +161,15 @@ export function apiRouter(ctx: Ctx, opts: ApiOptions = {}): express.Router {
   });
 
   api.get('/me', (_req, res) => {
-    const { user, isAdmin } = locals(res).auth!;
-    res.json({ user: user && { ...publicUser(user), canCreate: ctx.hosts.isTrusted(user.id) }, isAdmin });
+    const { user, isAdmin, session } = locals(res).auth!;
+    res.json({ user: user && { ...publicUser(user), canCreate: ctx.hosts.isTrusted(user.id) }, isAdmin, learning: ctx.devices.canLearn(session.device_id) });
+  });
+
+  // The learning code opens the chess school on this device, for good (or until an admin closes it).
+  api.post('/learning/unlock', async (req, res) => {
+    if (!(await codeFits(ctx.learningGate, req, res, 403))) return;
+    ctx.devices.setLearning(locals(res).auth!.session.device_id, Date.now());
+    res.json({ ok: true });
   });
 
   // Players edit their profile (a new name and/or an avatar); lobbies and games in progress show it right away.

@@ -20,12 +20,10 @@ const join = async (name: string) => {
   open.push(c);
   return c;
 };
-/** A player who has logged in as admin on their phone. */
-const joinAdmin = async (name: string) => {
-  const { token, userId, device } = await signup(t!, name);
-  expect((await http(t!.base, 'POST', '/api/admin/login', { body: { password: ADMIN_PW }, device, session: token })).status).toBe(200);
-  const c = await clientForToken(t!.base, token, userId);
-  open.push(c);
+/** A player whose phone has entered the learning code. */
+const joinLearner = async (name: string) => {
+  const c = await join(name);
+  expect((await http(t!.base, 'POST', '/api/learning/unlock', { body: { code: t!.server.ctx.learningGate.current }, session: c.token })).status).toBe(200);
   return c;
 };
 /** Every request about the school a phone can make, as the protocol lists them. */
@@ -36,7 +34,7 @@ const intent = (s: PublicTable, act: string, extra: object = {}) => ({ gameId: s
 describe('the chess school over the socket', () => {
   it('level, game, mistake, second try, hint, exercises', async () => {
     t = await startTestServer({}, { chessEffort: 0.05 });
-    const c = await joinAdmin('alice');
+    const c = await joinLearner('alice');
     const views: TrainingView[] = [];
     c.socket.on('chess:game', (v: TrainingView) => views.push(v));
     const last = () => views.at(-1)!;
@@ -80,17 +78,19 @@ describe('the chess school over the socket', () => {
     const two = await Promise.all(['e2e4', 'd2d4'].flatMap((uci, i) => [c.emit('chess:move', { gameId: again.id, version: again.version + i, uci })]));
     expect(two).toEqual([{ ok: true }, { ok: false, error: 'NOT_YOUR_TURN' }]);
     // Somebody else's game is not to be seen.
-    const eve = await joinAdmin('eve');
+    const eve = await joinLearner('eve');
     expect(await eve.emit('chess:open', { gameId: id })).toEqual({ ok: false, error: 'NO_GAME' });
     expect(await eve.emit('chess:start', { strength: 'much' })).toEqual({ ok: false, error: 'BAD_PAYLOAD' });
   });
 });
 
-describe('for admins only', () => {
-  it('everyone else is refused, each and every request; logging out closes it, and nothing is lost', async () => {
+describe('behind the learning code', () => {
+  it('without it each and every request is refused; an admin can close it again, and nothing is lost', async () => {
     const logs: string[] = [];
     t = await startTestServer({}, { chessEffort: 0.05, log: (m) => logs.push(m) });
-    const bob = await join('bobby');
+    const { token, userId, device } = await signup(t, 'bobby');
+    const bob = await clientForToken(t.base, token, userId);
+    open.push(bob);
     const turn = { gameId: 'g', version: 1 };
     const all: [string, object][] = [
       ['chess:home', {}],
@@ -110,24 +110,29 @@ describe('for admins only', () => {
     // No request of the school's is left out here.
     expect(all.map(([e]) => e).sort()).toEqual(CHESS_EVENTS);
     for (const [event, payload] of all) {
-      expect([event, await bob.emit(event, payload)]).toEqual([event, { ok: false, error: 'FORBIDDEN' }]);
+      expect([event, await bob.emit(event, payload)]).toEqual([event, { ok: false, error: 'LEARNING_LOCKED' }]);
       await wait(60);
     }
-    expect(logs.filter((l) => l.includes('without being an admin'))).toHaveLength(all.length);
+    expect(logs.filter((l) => l.includes('without the learning code'))).toHaveLength(all.length);
     expect((t.server.ctx.db.prepare('SELECT COUNT(*) AS n FROM chess_learners').get() as { n: number }).n).toBe(0);
 
-    const alice = await joinAdmin('alice');
+    // Not even for an admin: they can see the code, and enter it.
+    await http(t.base, 'POST', '/api/admin/login', { body: { password: ADMIN_PW }, session: bob.token, device });
+    expect(await bob.emit('chess:home')).toEqual({ ok: false, error: 'LEARNING_LOCKED' });
+
+    const alice = await joinLearner('alice');
     expect(await alice.emit('chess:level', { level: 3 })).toMatchObject({ ok: true });
-    expect((await http(t.base, 'POST', '/api/admin/logout', { session: alice.token })).status).toBeLessThan(300);
-    expect(await alice.emit('chess:home')).toEqual({ ok: false, error: 'FORBIDDEN' });
-    t.server.ctx.sessions.setAdmin(t.server.ctx.sessions.resolve(alice.token)!.session.id, true);
+    const phone = t.server.ctx.sessions.resolve(alice.token)!.session.device_id;
+    expect((await http(t.base, 'DELETE', `/api/admin/devices/${phone}/learning`, { session: bob.token })).status).toBe(200);
+    expect(await alice.emit('chess:home')).toEqual({ ok: false, error: 'LEARNING_LOCKED' });
+    expect((await http(t.base, 'POST', '/api/learning/unlock', { body: { code: t.server.ctx.learningGate.current }, session: alice.token })).status).toBe(200);
     expect(await alice.emit('chess:home')).toMatchObject({ ok: true, data: { rating: 1400 } });
   });
 });
 
 describe('two people at the board', () => {
   const start = async () => {
-    const [a, b] = [await joinAdmin('alice'), await joinAdmin('bobby')];
+    const [a, b] = [await joinLearner('alice'), await joinLearner('bobby')];
     const id = await createLobby(a);
     expect(await a.emit('lobby:game', { game: 'chess' })).toEqual({ ok: true });
     expect(await a.emit('lobby:rules', { clock: 1 })).toEqual({ ok: true });

@@ -51,7 +51,9 @@ export function schoolScreen(root: HTMLElement, params?: Record<string, unknown>
     if (gone) return;
     if (!r.ok || !r.data) {
       showError(r.ok ? 'INTERNAL' : r.error);
-      if (!state.school || (!r.ok && r.error === 'FORBIDDEN')) go('home');
+      // An admin has closed it on this device since: the code is asked for again.
+      if (!r.ok && r.error === 'LEARNING_LOCKED') update({ learning: false, school: null, training: null });
+      if (!state.school) go('home');
       return;
     }
     update({ school: r.data });

@@ -88,6 +88,8 @@ const MIGRATIONS: string[] = [
      UNIQUE (user_id, fen)
    );
    CREATE INDEX chess_cards_due ON chess_cards (user_id, due_at);`,
+  // When a device entered the learning code (the chess school is open on it); null: it hasn't.
+  `ALTER TABLE devices ADD COLUMN learning_at INTEGER;`,
 ];
 
 export function openDb(path: string): DB {

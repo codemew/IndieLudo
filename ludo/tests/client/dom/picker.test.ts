@@ -33,7 +33,7 @@ beforeEach(() => {
   resetNet();
   shown.length = 0;
   document.getElementById('modal-root')!.innerHTML = '';
-  store.update({ user: { id: 1, username: 'alice' }, isAdmin: false, lobby: null, game: null, table: null });
+  store.update({ user: { id: 1, username: 'alice' }, isAdmin: false, learning: false, lobby: null, game: null, table: null });
 });
 const show = (name: string) => {
   router.go('blank');
@@ -73,23 +73,51 @@ describe('choosing a game', () => {
     expect(sentOf('lobby:create')[0]).toMatchObject({ name: 'Fam', game: 'business' });
   });
 
-  it('chess: a lobby for a friend, and not a word about the school', async () => {
-    store.update({ isAdmin: false });
+  it('chess asks first: learn from the computer, or play a friend? The first needs the learning code, once', async () => {
+    const asked: string[] = [];
+    let answer: [number, unknown] = [403, { error: 'INVALID_CODE' }];
+    globalThis.fetch = vi.fn(async (url: string, init: RequestInit) => {
+      asked.push(`${init.method} ${url} ${String(init.body)}`);
+      return new Response(JSON.stringify(answer[1]), { status: answer[0] });
+    }) as never;
+    const type = async (code: string) => {
+      const input = topModal().querySelector<HTMLInputElement>('#learning-code')!;
+      input.value = code;
+      input.dispatchEvent(new Event('input'));
+      await flush(20);
+    };
     show('home');
-    expect(q('#games').textContent).not.toMatch(/teacher|learn|school/i);
     click('#games [data-game=chess]');
-    expect(document.querySelector('[data-way]')).toBeNull();
-    expect(topModal().querySelector<HTMLElement>('.game-card.on')!.dataset.game).toBe('chess');
-    expect(topModal().textContent).not.toMatch(/teacher|school/i);
-  });
-
-  it('an admin is asked first: learn from the computer, or play a friend?', async () => {
-    store.update({ isAdmin: true });
+    expect(topModal().querySelector('[data-way=school]')!.textContent).toContain('Needs the learning code');
+    click('[data-way=school]', topModal());
+    expect(topModal().querySelector('h2')!.textContent).toBe('Enter learning code');
+    expect(shown).not.toContain('school');
+    // Not sent before it is complete; a wrong one can be corrected.
+    await type('12a34');
+    expect(asked).toEqual([]);
+    await type('111111');
+    expect(asked).toEqual(['POST /api/learning/unlock {"code":"111111"}']);
+    expect(topModal().querySelector('#learning-error')!.textContent).toBe('That code is not right.');
+    answer = [429, { error: 'INVALID_CODE', retryAfterSec: 60 }];
+    await type('222222');
+    expect(topModal().querySelector('#learning-error')!.textContent).toContain('Too many attempts. Try again in 1 min');
+    expect(topModal().querySelector<HTMLInputElement>('#learning-code')!.disabled).toBe(true);
+    modalButton('Cancel');
+    await flush(20);
+    answer = [200, { ok: true }];
+    click('#games [data-game=chess]');
+    click('[data-way=school]', topModal());
+    await type('123456');
+    await flush(500);
+    expect(store.state.learning).toBe(true);
+    expect(shown.at(-1)).toBe('school');
+    // From now on this device just goes there.
     show('home');
     click('#games [data-game=chess]');
-    expect(topModal().textContent).toContain('Only admins see this');
+    expect(topModal().textContent).not.toContain('Needs the learning code');
     click('[data-way=school]', topModal());
     expect(shown.at(-1)).toBe('school');
+    expect(asked).toHaveLength(3);
     show('home');
     click('#games [data-game=chess]');
     click('[data-way=friend]', topModal());

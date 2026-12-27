@@ -9,6 +9,7 @@ import { bindFullscreenButton } from '../fullscreen.js';
 import { canInstall, promptInstall } from '../install.js';
 import { updateApp, updateAvailable } from '../update.js';
 import { ApiError, api } from '../api.js';
+import { codeField } from '../codeField.js';
 import { emit } from '../net.js';
 import { go } from '../router.js';
 import { isMuted, play, setMuted } from '../sound.js';
@@ -73,7 +74,7 @@ export function homeScreen(root: HTMLElement): () => void {
   root.querySelectorAll<HTMLButtonElement>('#games .game-card').forEach((b) => {
     b.onclick = () => {
       play('tap');
-      if (b.dataset.game === 'chess' && state.isAdmin) return chessDialog();
+      if (b.dataset.game === 'chess') return chessDialog();
       createLobbyDialog(b.dataset.game as GameKind);
     };
   });
@@ -248,11 +249,11 @@ function renderList(list: HTMLElement, lobbies: LobbySummary[], mine: PublicLobb
   });
 }
 
-/** For admins chess comes in two kinds: with the teacher against the computer, or with a friend and no help at all. Nobody else is told of the first. */
+/** Chess comes in two kinds: with the teacher against the computer (behind the learning code), or with a friend and no help at all. */
 function chessDialog(): void {
   const body = el(`
     <div class="chess-pick">
-      <button class="chess-way" data-way="school"><span class="way-icon">🦉</span><span><b>Learn against the computer</b><small>A teacher at your side: hints, reasons, second tries, lessons, traps and all styles of play. 🛡️ Only admins see this.</small></span></button>
+      <button class="chess-way" data-way="school"><span class="way-icon">🦉</span><span><b>Learn against the computer</b><small>A teacher at your side: hints, reasons, second tries, lessons, traps and all styles of play.${state.learning ? '' : ' <b class="way-lock">🔒 Needs the learning code</b>'}</small></span></button>
       <button class="chess-way" data-way="friend"><span class="way-icon">👥</span><span><b>Play a friend</b><small>A lobby for two, with clocks and voice chat. No tips: just the two of you.</small></span></button>
     </div>`);
   const m = modal({ title: '♟️ Chess', body, actions: [{ label: 'Cancel' }] });
@@ -261,9 +262,31 @@ function chessDialog(): void {
     if (!way) return;
     play('tap');
     m.close();
-    if (way === 'school') go('school');
-    else createLobbyDialog('chess');
+    if (way !== 'school') createLobbyDialog('chess');
+    else if (state.learning) go('school');
+    else learningCodeDialog();
   };
+}
+
+/** The learning code, asked for once on each device. */
+function learningCodeDialog(): void {
+  const field = codeField({
+    id: 'learning-code',
+    errorId: 'learning-error',
+    label: 'Learning code',
+    send: async (code) => {
+      await api('POST', '/learning/unlock', { code });
+      update({ learning: true });
+    },
+    done: () => {
+      field.destroy();
+      m.close();
+      go('school');
+    },
+  });
+  const body = el('<div class="learning-lock"><div class="big-emoji">🦉</div><p class="muted">Ask an admin for the 6-digit learning code. You only need it once on this device.</p></div>');
+  body.appendChild(field.el);
+  const m = modal({ title: 'Enter learning code', body, actions: [{ label: 'Cancel', onClick: field.destroy }], onDismiss: field.destroy });
 }
 
 /** Join with the password: on a free seat, or to watch (the only choice once a game runs or the seats are full). */

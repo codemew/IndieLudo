@@ -66,34 +66,46 @@ describe.skipIf(!CHROME || !BUILT)('chess', () => {
   });
   afterAll(() => t?.close());
   /** An item of the home screen's menu. */
-  const menu = async (label: string) => {
-    await tap(p, '#menu');
-    await p.waitForSelector(`${OPEN} .menu-item`);
-    await p.evaluate(([open, x]) => [...document.querySelectorAll<HTMLElement>(`${open} .menu-item`)].find((b) => b.innerText.includes(x))!.click(), [OPEN, label] as const);
+  const menu = async (x: Page, label: string) => {
+    await tap(x, '#menu');
+    await x.waitForSelector(`${OPEN} .menu-item`);
+    await x.evaluate(([open, x]) => [...document.querySelectorAll<HTMLElement>(`${open} .menu-item`)].find((b) => b.innerText.includes(x))!.click(), [OPEN, label] as const);
   };
+  let boss: Page;
 
-  it('a player who isn’t an admin gets a lobby for a friend, and never hears of the school', async () => {
-    expect(await text(p, '#games')).not.toMatch(/teacher|learn|school/i);
+  it('the school asks for the learning code, which an admin finds in the panel', async () => {
     await tap(p, '#games [data-game=chess]');
-    await p.waitForSelector('.modal [name=name]');
-    expect(await p.$('[data-way]')).toBeNull();
-    await shot(p, 'chess-player');
-    await tap(p, `${OPEN} .modal-actions .btn:first-child`);
-    await until('closed', async () => (await p.$(OPEN)) === null);
-  });
-
-  it('an admin into the school: a level, a plan', async () => {
-    await menu('Admin login');
-    await p.waitForSelector(`${OPEN} [placeholder="Admin password"]`);
-    await p.type(`${OPEN} [placeholder="Admin password"]`, 'admin');
-    await tap(p, `${OPEN} .btn-primary`);
-    await p.waitForSelector('.screen-admin');
-    await tap(p, '.screen-admin #back');
-    await p.waitForSelector('.screen-home:not(.screen-out)');
-    await tap(p, '.screen-home:not(.screen-out) [data-game=chess]');
-    await sleep(400);
-    await shot(p, 'chess-admin');
+    expect(await text(p, `${OPEN} [data-way=school]`)).toContain('Needs the learning code');
+    await sleep(300);
+    await shot(p, 'chess-locked');
     await tap(p, '[data-way=school]');
+    await p.waitForSelector(`${OPEN} #learning-code`);
+    await sleep(400);
+    await shot(p, 'chess-code');
+
+    boss = await t.phone('boss');
+    await menu(boss, 'Admin login');
+    await boss.waitForSelector(`${OPEN} [placeholder="Admin password"]`);
+    await boss.type(`${OPEN} [placeholder="Admin password"]`, 'admin');
+    await tap(boss, `${OPEN} .btn-primary`);
+    await tap(boss, '[data-tab=code]');
+    await boss.waitForSelector('#learning-code');
+    await sleep(500);
+    await shot(boss, 'admin-codes');
+    // A new one of each, with the buttons an admin sees.
+    for (const [button, gate] of [['#new-code', 'gate'], ['#new-learning-code', 'learningGate']] as const) {
+      const before = t.server.ctx[gate].current;
+      const { width, height } = await boss.$eval(button, (b) => b.getBoundingClientRect().toJSON());
+      expect(width * height).toBeGreaterThan(2000);
+      await (await boss.$(button))!.tap();
+      await until(`a new code (${button})`, () => t.server.ctx[gate].current !== before);
+    }
+    await until('it is shown', async () => (await text(boss, '#learning-code')).replace(/\D/g, '') === t.server.ctx.learningGate.current);
+    const code = t.server.ctx.learningGate.current;
+
+    await p.type(`${OPEN} #learning-code`, code === '000000' ? '000001' : '000000');
+    await until('no', async () => (await text(p, '#learning-error')) === 'That code is not right.');
+    await p.type(`${OPEN} #learning-code`, code);
     await tap(p, '[data-level="1"]');
     await p.waitForSelector('.step');
     expect(await text(p, '.hero-rating b')).toBe('700');
@@ -185,15 +197,19 @@ describe.skipIf(!CHROME || !BUILT)('chess', () => {
     await p.waitForSelector('.lesson-row');
   });
 
-  it('logged out as admin, the school is gone', async () => {
+  it('an admin can close it on this device: the code is asked for again', async () => {
     await tap(p, '.screen-school #back');
-    await p.waitForSelector('.screen-home:not(.screen-out)');
-    await menu('Admin panel');
-    await tap(p, '.screen-admin #exit');
-    await p.waitForSelector('.screen-home:not(.screen-out)');
+    await tap(boss, '[data-tab=devices]');
+    await tap(boss, '[data-act=learning]');
+    await tap(boss, `${OPEN} .btn-danger`);
+    await until('closed', () => !t.server.ctx.devices.list().some((d) => d.learning_at));
+    // The phone finds out when it goes there.
     await tap(p, '#games [data-game=chess]');
-    await p.waitForSelector('.modal [name=name]');
-    expect(await p.$('[data-way]')).toBeNull();
+    await tap(p, '[data-way=school]');
+    await until('sent home', async () => (await text(p, '#toasts')).includes('learning code'));
+    await tap(p, '#games [data-game=chess]');
+    await tap(p, '[data-way=school]');
+    await p.waitForSelector(`${OPEN} #learning-code`);
     await tap(p, `${OPEN} .modal-actions .btn:first-child`);
   });
 

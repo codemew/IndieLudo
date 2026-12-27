@@ -5,7 +5,7 @@ Four realtime board games for phones, played in the browser on a 2D or a 3D boar
 - **🎲 Ludo**, with 4, 5 or 6 players, Team-up, power ups, golden tokens and portals ([rules](#rules))
 - **🐍 Snakes & Ladders**, with surprise boxes, bumps and a choice of dice ([rules](#snakes--ladders))
 - **🏙️ Business**, a property game round the cities of India: buy, build, trade, auction, and bankrupt your friends ([rules](#business))
-- **♟️ Chess**, for two with clocks; and for admins the **chess school**: a computer opponent with a teacher beside you who explains, asks, and remembers what you still have to learn ([more](#chess))
+- **♟️ Chess**, for two with clocks; and the **chess school**, behind a learning code: a computer opponent with a teacher beside you who explains, asks, and remembers what you still have to learn ([more](#chess))
 
 The server is the authority for everything: it rolls every die with Node's `crypto`, checks every move and runs every timer and bot. Phones only send what their player wants to do, such as "roll", "move die *n* with token *t*" or "buy".
 
@@ -141,7 +141,7 @@ npm run typecheck
    - **History** tab: every finished match; **Delete** one, or **🗑 Delete all** to clear the whole match history for everyone (games being played are kept).
    - **Passwords** tab: set a new lobby creation password (it replaces the one in `config.json` until you choose **Use the password from config.json again**; it is stored hashed), and see the **remembered hosts**, the accounts that create lobbies without it, with **Forget** for each. A new creation password forgets them all.
    - revoke sessions and devices
-   - show the access code or make a new one
+   - **Codes** tab: show the access code and the learning code (it opens the [chess school](#the-chess-school) on a device), and make a new one of either
    - **Board theme:** an admin in a game, playing or watching, can change its board for everyone; see [The table](#the-table-2d-or-3d-themes-and-reactions).
    - **Next roll (a test aid):** an admin who is playing has **🎲 Next roll** in the ☰ game menu, with *Normal* and 1 to 6. Pick one and the next roll of their own seat is exactly that, not from the random source. It is used once (the menu goes back to *Normal* by itself, and a dot on ☰ shows while one is set), and it is also used if their turn is played for them after a timeout. It is for testing on your own devices: the item is not in anyone else's menu (a host who isn't an admin included), the server refuses the request from anyone who isn't an admin (and logs it), and no other player, bot or spectator is told: the roll looks like any other, only the admin's own phone hears that it was used. The rolls still count in that game's stats (so *Dice luck* for the admin reflects them).
 
@@ -276,7 +276,7 @@ Tap any square to read its deed, and **🏘️** for everyone's property and the
 
 ## Chess
 
-Tap ♟️ Chess on the home screen to open a lobby and play a friend. An **admin** (logged in with the admin password) is asked first: learn against the computer, or play a friend.
+Tap ♟️ Chess on the home screen and choose: learn against the computer (asks for the learning code once on each device), or play a friend.
 
 ### With a friend
 
@@ -292,9 +292,14 @@ A lobby for two, White and Black, with the usual voice chat, reactions and spect
 - **The clock runs whether you are connected or not**, and nobody plays for you. An empty clock loses, unless the other side couldn't mate any more. Leaving the game is giving up. After a server restart the time in between is given back.
 - **No help of any kind.** There are no hints and no tips in a game between people.
 
-### The chess school (admins only)
+### The chess school
 
-**Only admins have it.** Other players don't see it anywhere, and the server refuses it to them (`FORBIDDEN`, and a line in the log). To use it, log in with the admin password: ⋯ → **🛡️ Admin login** on the home screen, then go back home with **‹** and tap ♟️ Chess. **⏻** in the admin panel logs out, and the school is gone again. What an admin has learned belongs to their player, and is there again after the next login.
+**It opens with the learning code**, 6 digits like the access code. Everyone sees *Learn against the computer*; tapping it asks for the code, once on each device.
+
+- **Only admins can see the code**, in the admin panel under **Codes**, next to the access code. It is never printed in the terminal or the log.
+- **It changes like the access code:** a new one at every start of the server, when an admin taps **Regenerate learning code**, and by itself after too many wrong ones. In between it stays the same.
+- **A device that entered it stays open**, through new codes, restarts and signing out, for everyone who plays on it. An admin can close the school on a device again: admin panel → **Devices** → **Stop learning** (🦉 marks the devices that have it). What a player has learned is kept.
+- Being an admin doesn't open it: admins look up the code and enter it like everyone else. Without it the server refuses every request (`LEARNING_LOCKED`, and a line in the log).
 
 You against the computer, with a teacher, Professor Hoot 🦉, beside you. The aim is not to win this game for you but to make you win the next one alone.
 
@@ -564,11 +569,11 @@ The home screen has two tabs, **🏠 Lobbies** and **👥 Users** (with the numb
 
   Only then does it roll the die.
 - **Dice:** `crypto.randomInt(1, 7)` is uniform and comes from the operating system's cryptographic random generator. The server never sends random state or upcoming rolls (with Power ups, the seed for the power-up shuffles stays on the server too). In Business the order of the cards still to come is left out of what phones get, and a surprise box in Snakes & Ladders is only filled when it is opened.
-- **Chess:** the server knows the rules, keeps the clocks and checks every move. The engine runs only on the server: no phone gets it, and a game between people never touches it (only a bot in a lobby asks it for a move). The chess school answers admins only, and while one is playing a person at chess it refuses to start a game, take a move or give a hint. In a training game the phone is not told how good a position is until the game is over. None of this can stop someone from using another chess program on another device.
+- **Chess:** the server knows the rules, keeps the clocks and checks every move. The engine runs only on the server: no phone gets it, and a game between people never touches it (only a bot in a lobby asks it for a move). The chess school answers only devices that entered the learning code, and while you are playing a person at chess it refuses to start a game, take a move or give a hint. In a training game the phone is not told how good a position is until the game is over. None of this can stop someone from using another chess program on another device.
 - **Cloaked tokens (Power ups):** each phone gets the game as its player may see it: an opponent's cloaked token is left out, with its moves and any legal move that would capture it, for players and spectators alike.
 - **Rate limits:**
   - Socket events use a token bucket, about 10 per second with bursts allowed, and a flooding socket is disconnected.
-  - Sign‑up, admin login and access‑code attempts are rate‑limited per IP. After 5 wrong codes an IP is locked out for 1, then 5, 15 and 60 minutes. More than 50 failures across all IPs in 10 minutes makes a new code automatically.
+  - Sign‑up, admin login, access‑code and learning‑code attempts are rate‑limited per IP. After 5 wrong codes an IP is locked out for 1, then 5, 15 and 60 minutes. More than 50 failures across all IPs in 10 minutes makes a new code automatically.
 - **Requests before the code:** a device that hasn't entered the code only gets the page itself and the code check. Every other API call, and every socket connection, needs a valid session.
 - **Not covered:** this does not protect against network‑level DDoS. If the server is reachable from the internet, put it behind Cloudflare or a reverse proxy and set `"trustProxy": true`.
 

@@ -152,7 +152,8 @@ function hopOnce(el: HTMLElement, squash: HTMLElement | null, shadow: HTMLElemen
   const thump = 0.12 + 0.05 * k;
   // % of the token, or on a 3D board of its stand, nearly two squares high: there a hop is a real leap.
   // Heavier tokens hop lower.
-  const lift = Math.max(14, 38 - 4.5 * k) * (up ? 1.15 : 1);
+  // A vehicle only bumps along.
+  const lift = el.classList.contains('has-figure') ? 11 : Math.max(14, 38 - 4.5 * k) * (up ? 1.15 : 1);
   const sway = (n % 2 ? 1 : -1) * (1.5 + 3.2 * k);
   shadow?.animate(
     [

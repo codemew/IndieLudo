@@ -111,6 +111,7 @@ export class Stage {
   private spring: number | null = null;
   private off: (() => void)[] = [];
   private resized = new Set<() => void>();
+  private turned = new Set<(yaw: number) => void>();
 
   constructor(private o: StageOptions) {
     this.tilt = this.lean = o.tilt ?? TILT;
@@ -185,6 +186,19 @@ export class Stage {
     return { cols: this.o.cols, rows: this.o.rows };
   }
 
+  /** How large a square is on the flat board (px), and how much larger the leaning board is drawn. */
+  get cellPx(): number {
+    return this.fit.width / this.o.cols;
+  }
+  get zoomed(): number {
+    return is3d() ? this.fit.scale : 1;
+  }
+
+  /** Called while the board is being turned, with how far (degrees). */
+  onTurn(fn: (yaw: number) => void): void {
+    this.turned.add(fn);
+  }
+
   /** Called whenever the board changes size or is turned back. */
   onLayout(fn: () => void): void {
     this.resized.add(fn);
@@ -200,6 +214,7 @@ export class Stage {
     s.setProperty('--yaw', `${this.yaw.toFixed(2)}deg`);
     const k = this.fit.scale.toFixed(4);
     s.transform = `scale3d(${k}, ${k}, ${k}) rotateX(${this.lean.toFixed(2)}deg) rotateZ(${this.yaw.toFixed(2)}deg)`;
+    for (const fn of this.turned) fn(this.yaw);
   }
 
   /** Where a square (or a box of squares) is on the screen now, whichever way the board leans. */

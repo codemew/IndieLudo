@@ -4,7 +4,7 @@ import type { Rng, TableKind } from '../shared/games.js';
 import { applyBusiness, createBusiness, surrenderBusiness, type BusinessAction } from '../shared/business.js';
 import { applyChess, createChess, flagChess, surrenderChess, timeLeft, type ChessAction, type ChessState } from '../shared/chess/duel.js';
 import { applySnakes, createSnakes, surrenderSnakes, type SnakesAction } from '../shared/snakes.js';
-import { tableActor, tableMs, tableView, type PublicTable, type TableAction, type TableEvent, type TableState } from '../shared/tables.js';
+import { botPace, tableActor, tableMs, tableView, type PublicTable, type TableAction, type TableEvent, type TableState } from '../shared/tables.js';
 import { MAX_MISSED_TURNS, tempoOf, type Color, type Seat } from '../shared/types.js';
 import type { DB } from './db.js';
 import type { DiceFn } from './dice.js';
@@ -157,7 +157,8 @@ export class TableGames extends SeatedGames<TableState, TableEvent> {
     const seat = this.actorSeat(state);
     if (seat.controller !== 'human' || state.auto) {
       state.deadline = 0;
-      const think = state.botBattle ? Math.min(this.botDelayMs, BOT_BATTLE_THINK_MS) : state.turn.phase === 'auction' ? this.botDelayMs / 2 : this.botDelayMs;
+      const delay = this.botDelayMs * botPace(state.kind);
+      const think = state.botBattle ? Math.min(delay, BOT_BATTLE_THINK_MS) : state.turn.phase === 'auction' ? delay / 2 : delay;
       game.timer = setTimeout(() => this.play(game, false), think + pace);
       return;
     }

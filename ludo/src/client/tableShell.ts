@@ -50,6 +50,8 @@ export interface Shell<S extends PublicTable> {
   /** The players' cards as they are partway through an animation. */
   show: (work: S) => void;
   callout: (title: string, sub: string, ms?: number) => void;
+  /** The line over the hint that says what just happened (HTML); the game must have an `onStory`. */
+  story: (html: string) => void;
   burst: (cell: readonly [number, number], cls: string) => void;
   ring: (cell: readonly [number, number], color: Color) => void;
   gone: () => boolean;
@@ -68,6 +70,8 @@ export interface TableGame<S extends PublicTable, E extends TableEvent> {
   /** What to do now, for whoever is to act. */
   hint: (s: S) => string;
   extra?: () => [string, () => void][];
+  /** The game tells what happens, in a line over the hint; tapping it does this. */
+  onStory?: () => void;
   /** What giving up means, for the question before it. */
   surrender: string;
   /** The card of a player who is out of the game. */
@@ -127,6 +131,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     <div class="board-wrap" id="board-wrap"></div>
     <div class="players players-bottom players-${bottomRow.length}">${chips(bottomRow)}</div>
     <footer class="dock table-dock">
+      <button class="story" id="story" hidden></button>
       <div class="hint" id="hint"></div>
       <div class="acts" id="acts"></div>
       <button class="btn btn-small btn-primary" id="takeback" hidden>🤖 Bot playing for you · Take back</button>
@@ -196,11 +201,19 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     chip,
     show: (work) => renderChips(work),
     callout,
+    story: (html) => setHtml($(root, '#story'), html),
     burst,
     ring,
     gone: () => destroyed,
   };
   const game = spec.make(shell);
+  if (game.onStory) {
+    const line = $(root, '#story');
+    line.hidden = false;
+    line.setAttribute('aria-live', 'polite');
+    line.onclick = game.onStory;
+    root.querySelector('.table-dock')!.classList.add('has-story');
+  }
 
   // ---------- updates from the server ----------
 
@@ -270,8 +283,9 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
       callout('🏳️ Surrendered', e.color === me ? 'You gave up' : `${nameOf(e.color)} gave up`);
       await sleep(900);
     } else if (e.type === 'gameOver') {
-      // Whoever won hears it on the results screen, with the confetti.
-      if (me && e.ranks[0] !== me) play('lose');
+      // Nobody won or lost: everyone hears the same. Otherwise whoever won hears it on the results screen, with the confetti.
+      if ('draw' in e && e.draw) play('draw');
+      else if (me && e.ranks[0] !== me) play('lose');
     }
   }
 

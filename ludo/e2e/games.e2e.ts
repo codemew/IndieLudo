@@ -190,6 +190,28 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
       await shot(bob, `business-${v.name}`);
     }
     await bob.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    // Whose vehicle is whose: a name on each, whole and on the screen, and neither covers the other.
+    for (const view of ['3D', '2D']) {
+      const tags = await alice.$$eval('.name-tag', (all) => all.map((e) => ({ name: e.textContent, ...JSON.parse(JSON.stringify(e.getBoundingClientRect())) })) as { name: string; left: number; right: number; top: number; bottom: number }[]);
+      expect(tags.map((x) => x.name).sort(), view).toEqual(['alice', 'bob']);
+      for (const x of tags) expect(x.left >= -1 && x.right <= 391, `${view}: ${x.name}`).toBe(true);
+      const [a, b] = tags;
+      expect(a.bottom <= b.top + 1 || b.bottom <= a.top + 1 || a.right <= b.left + 1 || b.right <= a.left + 1, view).toBe(true);
+      // Every landmark is drawn, and touching one opens the deed of its own city.
+      expect(await alice.$$eval('.sight', (all) => all.filter((c) => (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, (c as HTMLCanvasElement).width, (c as HTMLCanvasElement).height).data.some(Boolean)).length), view).toBe(28);
+      for (const name of ['Delhi', 'Agra', 'Goa', 'Kolkata']) {
+        const at = await alice.$eval(`.sight[data-at="${SQUARES.findIndex((s) => s.name === name)}"]`, (c) => {
+          const r = c.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height * 0.62 };
+        });
+        await alice.touchscreen.tap(at.x, at.y);
+        await until(`the deed of ${name} (${view})`, async () => (await text(alice, '.pn-look .deed header')).includes(name));
+        await tap(alice, '[data-look=close]');
+        await sleep(120);
+      }
+      await tap(alice, '#view');
+      await sleep(700);
+    }
     const city = SQUARES.findIndex((s, i) => i >= 3 && s.kind === 'city');
     const dice = [city - 1 > 6 ? 6 : city - 1, city - (city - 1 > 6 ? 6 : city - 1)];
     t.dice.push(...dice);
@@ -206,6 +228,9 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
     await tap(first[1], '#roll');
     await myTurn(first[0]);
     expect(table<BusinessState>().cash[owner]).toBeGreaterThan(cash);
+    // Both read who paid whom.
+    expect(await text(first[1], '#story')).toMatch(new RegExp(`^You pay \\w+ ₹[\\d,]+ rent for ${SQUARES[city].name}$`));
+    expect(await text(first[0], '#story')).toMatch(new RegExp(`^\\w+ pays you ₹[\\d,]+ rent for ${SQUARES[city].name}$`));
     await tap(first[1], '#deeds');
     await first[1].waitForSelector('.props-sheet');
     await first[1].$eval(`.who-btn[data-tab=${owner}]`, (b) => (b as HTMLElement).click());

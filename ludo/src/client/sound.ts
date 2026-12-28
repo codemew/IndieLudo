@@ -15,7 +15,7 @@ let muted = storage.get(KEYS.muted) === '1';
 
 export type Sfx =
   // Any game
-  | 'dice' | 'step' | 'turn' | 'tap' | 'error' | 'win' | 'lose' | 'emote' | 'throw' | 'splat' | 'love'
+  | 'dice' | 'step' | 'turn' | 'tap' | 'error' | 'win' | 'lose' | 'draw' | 'emote' | 'throw' | 'splat' | 'love'
   // Ludo
   | 'capture' | 'home' | 'penalty' | 'bonus' | 'safe' | 'six' | 'six2' | 'slurp' | 'firstBlood' | 'wildcard' | 'land' | 'friendlyFire' | 'powerUp' | 'shieldBreak' | 'orb' | 'ghost' | 'astronaut' | 'portal'
   // Snakes & Ladders
@@ -289,6 +289,13 @@ const SOUNDS: Record<Sfx, () => void> = {
   },
   lose() {
     [523, 494, 440, 392].forEach((f, i) => mallet(f, i * 0.17, 0.18, 0.4));
+  },
+  draw() {
+    // Neither up nor down: two notes that answer each other, then both at once, and a bell over them.
+    mallet(523, 0, 0.2, 0.4);
+    mallet(392, 0.2, 0.2, 0.4);
+    [392, 523].forEach((f) => mallet(f, 0.46, 0.18, 0.7));
+    bell(1047, 0.5, 0.05, 1.1);
   },
   emote() {
     // A bubble popping out.

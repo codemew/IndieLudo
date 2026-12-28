@@ -58,7 +58,7 @@ describe('a game between two', () => {
     applyChess(s, 'black', { act: 'offer' });
     act(s, 'e5');
     expect(s.offer).toBe('black');
-    expect(applyChess(s, 'white', { act: 'accept' })).toEqual([{ type: 'gameOver', ranks: ['white', 'black'] }]);
+    expect(applyChess(s, 'white', { act: 'accept' })).toEqual([{ type: 'gameOver', ranks: ['white', 'black'], draw: true }]);
     expect(s.end).toEqual({ how: 'agreed' });
     expect(tableWinners(s)).toEqual([]);
 

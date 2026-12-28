@@ -153,7 +153,9 @@ describe('the clock', () => {
     s.cash.red = 700; // can't buy the 800 square
     vi.advanceTimersByTime(30_000);
     expect(s.turn.phase).toBe('buy');
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(1299); // in Business a bot thinks a little longer
+    expect(s.turn.phase).toBe('buy');
+    vi.advanceTimersByTime(1);
     expect(s.turn.phase).toBe('auction');
     expect(tableActor(s)).toBe('green');
     expect(s.auto).toBe(false);
@@ -244,6 +246,9 @@ describe('shared by the server and the phones', () => {
     expect(tableMs('business', [{ type: 'move', color: 'red', from: 38, to: 3 }])).toBe(tableMs('business', [{ type: 'move', color: 'red', from: 0, to: 5 }]));
     expect(tableMs('business', [{ type: 'card', color: 'red', deck: 'luck', card: 1 }, { type: 'move', color: 'red', from: 0, to: 39, jump: true }])).toBeGreaterThan(3000);
     expect(tableMs('business', [{ type: 'turn', color: 'red' }])).toBe(0);
+    // Every square of a walk can be followed, and what costs money can be read.
+    expect(tableMs('business', [{ type: 'move', color: 'red', from: 0, to: 7 }])).toBeGreaterThanOrEqual(7 * 250);
+    for (const e of [{ type: 'rent', color: 'red', to: 'green', amount: 100, square: 1 }, { type: 'buy', color: 'red', square: 1, price: 600 }, { type: 'sold', color: 'red', square: 1, price: 600 }] as const) expect(tableMs('business', [e])).toBeGreaterThanOrEqual(1500);
     expect(walkOf({ from: 17, to: 14, back: true })).toBe(3);
     expect(walkOf({ from: 38, to: 3 })).toBe(5);
   });

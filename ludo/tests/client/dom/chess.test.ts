@@ -784,6 +784,24 @@ describe('two at the board', () => {
     expect([605_000, 65_000, 12_340, 4320, -5].map(clockFace)).toEqual(['10:05', '1:05', '0:12.3', '0:04.3', '0:00.0']);
   });
 
+  it('a draw sounds the same for both, and for whoever watches; a lost game only to the loser', async () => {
+    const draw = (s: ChessState) => [...applyChess(s, 'black', { act: 'offer' }), ...applyChess(s, 'white', { act: 'accept' })];
+    for (const me of [1, 2, 9]) {
+      mount({ me });
+      sounds.length = 0;
+      await step(draw);
+      expect(sounds.filter((x) => ['draw', 'win', 'lose'].includes(x)), `player ${me}`).toEqual(['draw']);
+      router.go('home');
+    }
+    for (const [me, heard] of [[1, ['lose']], [2, []]] as const) {
+      mount({ me });
+      sounds.length = 0;
+      await step((s) => ((s.clock.white = 5000), flagChess(s)));
+      expect(sounds.filter((x) => ['draw', 'win', 'lose'].includes(x)), `player ${me}`).toEqual(heard);
+      router.go('home');
+    }
+  });
+
   it('a bot is not asked for a draw, and someone watching only watches', async () => {
     mount({ bot: true });
     expect(q('[data-say]')).toBeNull();

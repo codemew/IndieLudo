@@ -2,8 +2,9 @@ import type { Cell } from '../../shared/board.js';
 import { BOARD_COLS, BOARD_ROWS, HOTEL, SQUARES, deedAt, rupees, squareCell } from '../../shared/businessBoard.js';
 import { esc } from '../ui.js';
 import { boxHtml } from './props.js';
+import { SPOTS, type Spot } from './sights.js';
 
-/** The drawing of the Business board: its squares, the houses on them, and the town in the middle. */
+/** The drawing of the Business board: its squares, the houses on them, the landmarks' plots, and the town in the middle. */
 
 export type Side = 'bottom' | 'left' | 'top' | 'right' | 'corner';
 
@@ -31,6 +32,16 @@ function band(i: number): [x: number, y: number, w: number, h: number] {
 }
 
 const px = (n: number): string => (n * 100).toFixed(1);
+
+/** The ground a landmark stands on, in the colour of its group, with a path to its square. Tapping it (`data-near`) is tapping the square. */
+function plot(i: number, { x, y, size }: Spot): string {
+  const [c, r] = squareCell(i);
+  const [w, h] = [size * 1.08, size * 0.92];
+  // The middle of the square's inner edge.
+  const [ex, ey] = { left: [1, r + 0.5], right: [BOARD_COLS - 1, r + 0.5], top: [c + 0.5, 1], bottom: [c + 0.5, BOARD_ROWS - 1], corner: [x, y] }[sideOf(i)];
+  const sq = SQUARES[i];
+  return `<g class="bz-plot ${sq.kind === 'city' ? `g-${sq.group}` : `g-${sq.kind}`}" data-near="${i}"><path d="M${px(ex)} ${px(ey)}L${px(x)} ${px(y)}"/><rect x="${px(x - w / 2)}" y="${px(y - h / 2)}" width="${px(w)}" height="${px(h)}" rx="9"/></g>`;
+}
 
 /** "Go to jail" and "Lucky dip" break over two lines; one word shrinks to fit. */
 function nameLines(name: string, x: number, y: number, room: number, lift: boolean): string {
@@ -79,7 +90,8 @@ export function businessBoardSvg(): string {
   return `<svg class="board-svg town-svg" viewBox="0 0 ${BOARD_COLS * 100} ${BOARD_ROWS * 100}" aria-hidden="true">
     <rect class="bz-bg" width="900" height="1300" rx="24"/>
     <rect class="bz-green" x="100" y="100" width="700" height="1100"/>
-    <g class="bz-streets"><path d="M100 600H800M330 100V600M570 100V600M100 350H800"/><path class="bz-dash" d="M110 600H790M330 110V595M570 110V595M110 350H790"/></g>
+    <g class="bz-streets"><rect x="236" y="250" width="428" height="352" rx="46"/><path d="M450 250V600"/><rect class="bz-dash" x="236" y="250" width="428" height="352" rx="46"/></g>
+    ${[...SPOTS].map(([i, s]) => plot(i, s)).join('')}
     <circle class="bz-rug" cx="450" cy="770" r="150"/><circle class="bz-rug-in" cx="450" cy="770" r="134"/>
     ${out}</svg>`;
 }
@@ -105,35 +117,29 @@ export function ownStyle(i: number): string {
   return `left:${((x / BOARD_COLS) * 100).toFixed(3)}%;top:${((y / BOARD_ROWS) * 100).toFixed(3)}%;width:${((w / BOARD_COLS) * 100).toFixed(3)}%;height:${((h / BOARD_ROWS) * 100).toFixed(3)}%`;
 }
 
-/** The town in the middle: blocks of buildings between its streets. The more is built on the board, the higher they get. */
+/** The town in the middle: blocks of buildings inside its ring road. The more is built on the board, the higher they get. */
 const BLOCKS: readonly (readonly [x: number, y: number, w: number, d: number, h: number, look: number])[] = [
-  [1.35, 1.35, 0.75, 0.7, 1.1, 0],
-  [2.25, 1.6, 0.7, 0.6, 0.7, 1],
-  [1.3, 2.4, 0.6, 0.65, 0.55, 2],
-  [2.2, 2.45, 0.75, 0.65, 0.95, 3],
-  [3.65, 1.4, 0.7, 0.75, 0.8, 2],
-  [4.6, 1.35, 0.85, 0.85, 1.5, 0],
-  [3.6, 2.45, 0.85, 0.65, 0.6, 1],
-  [4.75, 2.55, 0.6, 0.55, 0.85, 3],
-  [6.0, 1.4, 0.75, 0.65, 0.75, 3],
-  [6.95, 1.45, 0.65, 0.75, 1.2, 2],
-  [6.0, 2.4, 0.65, 0.7, 1.0, 0],
-  [6.95, 2.5, 0.7, 0.6, 0.5, 1],
-  [1.4, 3.9, 0.7, 0.7, 0.6, 3],
-  [2.3, 4.7, 0.65, 0.7, 0.5, 0],
-  [6.0, 4.6, 0.65, 0.75, 0.6, 1],
-  [6.9, 3.85, 0.75, 0.75, 0.7, 2],
+  [2.68, 2.78, 0.62, 0.56, 0.7, 1],
+  [3.52, 2.76, 0.62, 0.6, 1.0, 0],
+  [4.84, 2.76, 0.64, 0.6, 1.1, 2],
+  [5.7, 2.78, 0.62, 0.56, 0.65, 3],
+  [2.68, 3.75, 0.55, 0.6, 0.55, 3],
+  [5.76, 3.75, 0.55, 0.6, 0.6, 1],
 ];
+const TREES: readonly (readonly [x: number, y: number])[] = [[2.62, 4.78], [5.82, 4.78], [3.36, 3.5], [5.08, 3.5], [2.05, 6.3], [6.35, 6.3], [2.1, 8.25], [6.3, 8.25]];
+
+/** Two cars that drive round the ring road all day. */
+const CARS = ['#f43f5e', '#38bdf8'].map((c, i) => `<span class="ring-car rc-${i}" style="--b-top:${c}">${boxHtml({ x: -0.16, y: -0.09, w: 0.32, d: 0.18, h: 0.09, cls: 'car-body' })}${boxHtml({ x: -0.1, y: -0.075, w: 0.17, d: 0.15, h: 0.17, cls: 'car-cabin' })}</span>`).join('');
 
 export const townHtml = (): string =>
   `<div class="town">${BLOCKS.map(([x, y, w, d, h, look]) => boxHtml({ x, y, w, d, h, cls: `tower tw-${look}` })).join('')}
-    ${[[1.55, 4.95], [2.75, 3.95], [6.2, 3.75], [7.2, 5.0], [3.75, 3.75], [5.1, 3.75]].map(([x, y]) => `<span class="stand tree" style="--x:${x};--y:${y}">🌳</span>`).join('')}
-    <span class="stand sign"><b>BUSINESS</b></span>
+    ${TREES.map(([x, y]) => `<span class="stand tree" style="--x:${x};--y:${y}">🌳</span>`).join('')}
+    <span class="stand sign"><b>BUSINESS</b></span>${CARS}
   </div>`;
 
 /** The two piles of cards. */
 export const decksHtml = (): string =>
-  boxHtml({ x: 1.35, y: 9.35, w: 1.55, d: 1.05, h: 0.26, cls: 'deck deck-luck', top: '<b>🎁</b><small>Lucky dip</small>' }) + boxHtml({ x: 6.1, y: 9.35, w: 1.55, d: 1.05, h: 0.26, cls: 'deck deck-news', top: '<b>📰</b><small>News flash</small>' });
+  boxHtml({ x: 2.12, y: 9.22, w: 1.34, d: 0.95, h: 0.26, cls: 'deck deck-luck', top: '<b>🎁</b><small>Lucky dip</small>' }) + boxHtml({ x: 5.54, y: 9.22, w: 1.34, d: 0.95, h: 0.26, cls: 'deck deck-news', top: '<b>📰</b><small>News flash</small>' });
 
 /** Every square a piece passes on its way, in order. */
 export function route(from: number, steps: number, back = false): Cell[] {

@@ -246,7 +246,7 @@ export function trainingScreen(root: HTMLElement): () => void {
       const { score } = view.result;
       await sleep(shown.length ? 900 : 0);
       if (gone) return;
-      play(score === 1 ? 'win' : score === 0 ? 'lose' : 'tap');
+      play(score === 1 ? 'win' : score === 0 ? 'lose' : 'draw');
       if (score === 1) sparkle(root);
     }
     f.say([]);

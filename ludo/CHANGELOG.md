@@ -1,5 +1,19 @@
 # Changelog
 
+## 6.4.0
+
+### Added
+- **Business: 3D landmarks.** Every city has its own beside its square: Qutub Minar (Delhi), Victoria Memorial (Kolkata), Taj Mahal (Agra), Gateway of India (Mumbai), Charminar (Hyderabad), Hawa Mahal (Jaipur) and 16 more; the stations and utilities have a train, a metro, an airport, a harbour, a pylon and a water tower. They are solid models that turn with the board, in 2D and 3D, carry their owner's flag, and open the deed when tapped. The deed and the new "New owner" card show them large.
+- **Business: everyone's name on their vehicle**, always facing you and never hidden. The pieces are 3D vehicles now, and look where they drive: auto-rickshaw, bus, taxi, steam engine, scooter, truck (three of them were animals before).
+- **Business: easier to follow.** The dice are added up, the square a piece is going to glows, rent says who pays whom and for which city, and a line above the buttons tells what just happened; tapping it shows the last 60 things. The deed says what buying leaves you and whether it completes a colour, and the hint names the cities you can build in.
+- Two cars drive round the town in the middle.
+
+### Changed
+- **Business is slower**, about one and a half times as long per turn (12½ seconds instead of 8½ for a bot): pieces move square by square at a pace you can count, and rent, sales, auctions, cards and jail stay up long enough to be read. A bot battle stays as fast in proportion. The other games are unchanged.
+
+### Fixed
+- **Chess: a draw sounded like a defeat for Black**, and like nothing for White. Both players, and anyone watching, now hear the same neutral sound; so does a draw against the computer.
+
 ## 6.3.0
 
 ### Changed

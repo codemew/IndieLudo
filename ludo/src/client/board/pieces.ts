@@ -10,24 +10,37 @@ import { PAWN_FOOT, fanOut, tf, type Placement } from './render.js';
 export class PieceLayer {
   private els = new Map<Color, HTMLElement>();
   private spots = new Map<Color, Placement>();
+  private tags = new Map<Color, HTMLElement>();
 
-  constructor(private layer: HTMLElement) {}
+  constructor(private layer: HTMLElement, private cols = 0) {}
 
-  /** Puts a player's piece on the board. `face`: what its head shows; `figure`: an emoji standing on a foot instead of a pawn. */
-  add(color: Color, opts: { label: string; face?: string; figure?: string }): void {
+  /**
+   * Puts a player's piece on the board. `face`: what its head shows; `canvas`: a picture standing on a
+   * foot instead of a pawn; `name`: a tag over it (`mine`: it is yours).
+   */
+  add(color: Color, opts: { label: string; face?: string; canvas?: HTMLCanvasElement; name?: string; mine?: boolean }): void {
     let b = this.els.get(color);
     if (!b) {
       b = document.createElement('div');
-      b.className = `token piece t-${color}${opts.figure ? ' has-figure' : ''}`;
-      b.innerHTML = `<span class="tok-shadow"></span><span class="tok-stand"><span class="tok-squash">${opts.figure ? '<span class="fig-base"></span><span class="tok-body fig"></span>' : `${PAWN_FOOT}<span class="tok-body"></span>`}</span></span>`;
+      b.className = `token piece t-${color}${opts.canvas ? ' has-figure' : ''}`;
+      b.innerHTML = `<span class="tok-shadow"></span><span class="tok-stand"><span class="tok-squash">${opts.canvas ? '<span class="fig-base"></span><span class="tok-body fig"></span>' : `${PAWN_FOOT}<span class="tok-body"></span>`}</span></span>`;
       b.setAttribute('role', 'img');
       this.layer.appendChild(b);
       this.els.set(color, b);
     }
     b.setAttribute('aria-label', opts.label);
-    const face = opts.figure ?? opts.face ?? '';
+    const face = opts.face ?? '';
     const body = b.querySelector<HTMLElement>('.tok-body')!;
-    if (body.textContent !== face) body.innerHTML = esc(face);
+    if (opts.canvas) body.replaceChildren(opts.canvas);
+    else if (body.textContent !== face) body.innerHTML = esc(face);
+    if (opts.name !== undefined && !this.tags.has(color)) {
+      const tag = document.createElement('span');
+      tag.className = `name-tag${opts.mine ? ' mine' : ''}`;
+      tag.setAttribute('aria-hidden', 'true');
+      tag.innerHTML = `<b>${esc(opts.name)}</b>`;
+      b.appendChild(tag);
+      this.tags.set(color, tag);
+    }
   }
 
   get(color: Color): HTMLElement | undefined {
@@ -53,5 +66,40 @@ export class PieceLayer {
       b.getAnimations().forEach((a) => a.cancel());
       b.style.transform = tf(p.x, p.y, p.scale);
     }
+    this.arrangeTags();
   }
+
+  /** Names never cover each other: where pieces stand close together, their tags go one above the other. */
+  arrangeTags(): void {
+    const cell = this.layer.clientWidth / this.cols;
+    if (!this.tags.size || !cell) return;
+    const all = [...this.tags].filter(([c]) => this.spots.has(c)).map(([c, tag]) => ({ c, tag, x: this.spots.get(c)!.x + 0.5, y: this.spots.get(c)!.y, w: tag.offsetWidth / cell }));
+    const rows = tagRows(all, this.cols);
+    all.forEach(({ c, tag }, i) => {
+      tag.style.setProperty('--k', (1 / this.spots.get(c)!.scale).toFixed(3));
+      tag.style.setProperty('--row', String(rows[i].row));
+      tag.style.setProperty('--aside', rows[i].aside.toFixed(3));
+    });
+  }
+}
+
+/** How high a name tag is, in squares, with the gap above it. */
+const TAG_HIGH = 0.36;
+
+/**
+ * Which row each name tag goes in (0: right over its piece), and how far it moves to the side to stay on
+ * the board. `x`,`y`: where the piece is, `w`: how wide its tag is, all in squares.
+ */
+export function tagRows(tags: readonly { x: number; y: number; w: number }[], cols: number): { row: number; aside: number }[] {
+  const out = tags.map(({ x, w }) => ({ row: 0, aside: Math.max(0, w / 2 - x) - Math.max(0, x + w / 2 - cols) }));
+  const done: { left: number; right: number; y: number }[] = [];
+  // The nearest piece first: its name stays closest to it.
+  for (const i of tags.map((_, k) => k).sort((a, b) => tags[b].y - tags[a].y || a - b)) {
+    const { x, y, w } = tags[i];
+    const [left, right] = [x + out[i].aside - w / 2, x + out[i].aside + w / 2];
+    const free = (row: number) => done.every((d) => right <= d.left + 0.02 || left >= d.right - 0.02 || Math.abs(y - row * TAG_HIGH - d.y) >= TAG_HIGH - 0.01);
+    while (out[i].row < tags.length && !free(out[i].row)) out[i].row++;
+    done.push({ left, right, y: y - out[i].row * TAG_HIGH });
+  }
+  return out;
 }

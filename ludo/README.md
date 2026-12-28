@@ -253,7 +253,7 @@ The host chooses the extras:
 
 ## Business
 
-2 to 6 players, about 20 to 45 minutes. A property game in the tradition of Monopoly, with its own board, cards and prices: 40 squares round India, from Patna (₹600) to Mumbai (₹4,200), four stations and two utilities.
+2 to 6 players, about 25 to 60 minutes. A property game in the tradition of Monopoly, with its own board, cards and prices: 40 squares round India, from Patna (₹600) to Mumbai (₹4,200), four stations and two utilities.
 
 - **Start:** everyone has ₹15,000, and collects ₹2,000 each time they pass or land on Start.
 - **Buying:** land on a square nobody owns and you may buy it. If you don't, it is **auctioned** to everyone: bids go round the table, from ₹100.
@@ -272,7 +272,11 @@ The host chooses the extras:
 | 🔨 Auctions | on | Off: a square its player doesn't buy stays with the bank |
 | 🏖️ Holiday jackpot | on | Taxes and fines pile up in the middle for whoever lands on Holiday |
 
-Tap any square to read its deed, and **🏘️** for everyone's property and the buttons to build, sell and pledge. Bots buy, bid, build, trade and answer your offers.
+Tap any square or landmark to read its deed, and **🏘️** for everyone's property and the buttons to build, sell and pledge. Bots buy, bid, build, trade and answer your offers.
+
+- **Landmarks:** a small 3D model of what each city is known for stands beside its square: the Qutub Minar for Delhi, the Victoria Memorial for Kolkata, the Taj Mahal for Agra, the Hawa Mahal for Jaipur, 22 in all, and a train, a metro, an airport, a harbour, a pylon and a water tower for the rest. The owner's flag flies in front of it; a pledged one turns grey. On the deed, and when someone buys the square, it is shown large and turns slowly.
+- **Vehicles:** everyone drives their own (auto-rickshaw, bus, taxi, steam engine, scooter or truck) in their colour, with **their name over it**. Yours has a dark frame. Where several stand together, the names go one above the other.
+- **Following the game:** the dice are added up for you, the square a piece is going to glows before it gets there, and a line above the buttons says what just happened ("bob pays you ₹400 rent for Delhi"). Tap that line, or ☰ → **📜 What happened**, for the last 60 things. When you may buy, the deed also says how much money that leaves you and whether it completes a colour.
 
 ## Chess
 
@@ -323,7 +327,7 @@ You against the computer, with a teacher, Professor Hoot 🦉, beside you. The a
 
 - **2D or 3D:** every game plays on both, and it is only a way of looking at it: during a game each player (and anyone watching) has a **2D** / **3D** button in the top bar, for their own phone. The board changes at once, nobody else notices, and people at the same table can play one game in 2D and 3D. The phone keeps the choice; one that hasn't chosen shows 3D.
 - **The 2D board** is seen from straight above, with round tokens: Ludo's is the board it has always had. Snakes & Ladders, Business and chess have theirs too.
-- **The 3D board** leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. It is all CSS 3D: no graphics library, nothing more to download.
+- **The 3D board** leans back on the table, with a thick edge, and the pieces stand on it. **Drag it** to look from another side; it springs back when you let go. Snakes rear their heads, ladders lie on the board, houses and the town are real boxes, and the dice of Snakes & Ladders and Business are thrown onto the board. The landmarks and vehicles of Business are solid models that show you their other side as you turn the board. It is all CSS 3D and a small renderer of our own: no graphics library, no model files, nothing more to download.
 - **Themes:** Classic, Wooden, Midnight, Candy and Marble, in 2D and 3D. The theme belongs to the game, so everyone sees the same one. The server picks it: a new lobby starts with any of the five, and every next game in it gets the next one, so all five come round before one is seen again. While a game is on, only an **admin** (logged in with the admin password, playing or watching) can change it, for everyone at once: ☰ → **🎨 Board theme for everyone**. The game after that goes on from there.
 - **Reactions and throws:** the 😀 button at the top opens eight reactions, which pop out of your player card on every phone, and six things to throw at another player: 🍅 🥚 🩴 💐 ❤️ 🎈. They fly across the table and land on that player's card. People watching can join in too (their name shows). The server passes on four in a row, then one every two seconds.
 - **Less motion:** a phone set to reduce motion gets short, simple movements instead.
@@ -628,7 +632,8 @@ src/server/   express + socket.io, config, sqlite, access gate, sessions, lobbie
               and the training games (school.ts)
 src/client/   vanilla TS screens, WebAudio sounds, WebRTC voice chat (voice.ts); the 3D stage every board
               stands on (board/stage.ts), 2D or 3D (look.ts), the screen the table games share
-              (tableShell.ts), reactions (emoteUi.ts), SVG boards, WAAPI animations, CSS 3D dice and boxes;
+              (tableShell.ts), reactions (emoteUi.ts), SVG boards, WAAPI animations, CSS 3D dice and boxes; solid models
+              drawn on canvases (board/solid.ts: landmarks.ts, vehicles.ts, sights.ts);
               chess/ and the school's screens, loaded when they are first opened
 content/      chess puzzles and opening names (from Lichess, see Chess)
 tests/        Vitest: the rules of all four games (and a rules matrix), wildcard entry, Team-up, dice, users and sessions,

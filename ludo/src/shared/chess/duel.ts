@@ -65,7 +65,8 @@ export type ChessEvent =
   | { type: 'drawRefused'; color: Color }
   | { type: 'turn'; color: Color }
   | { type: 'surrender'; color: Color }
-  | { type: 'gameOver'; ranks: Color[] };
+  /** `draw`: nobody won, and the ranks are only the seats' order. */
+  | { type: 'gameOver'; ranks: Color[]; draw?: true };
 
 const clockOf = (r: ChessRules) => CLOCKS[r.clock ?? 2] ?? CLOCKS[2];
 
@@ -106,7 +107,7 @@ function over(s: ChessState, how: DuelEnd, winner?: Color): ChessEvent[] {
   s.end = { how, ...(winner && { winner }) };
   delete s.offer;
   s.ranks = winner ? [winner, rivalOf(s, winner)] : s.seats.map((x) => x.color);
-  return [{ type: 'gameOver', ranks: s.ranks }];
+  return [{ type: 'gameOver', ranks: s.ranks, ...(!winner && { draw: true as const }) }];
 }
 
 /** How often the position on the board has come up. */

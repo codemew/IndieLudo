@@ -42,7 +42,7 @@
 .piece.active .tok-shadow {
   background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 75%, #fff), transparent);
 }
-/* An emoji figure on a round foot instead of a pawn. */
+/* A picture on a round foot instead of a pawn. */
 .fig {
   background: none !important;
   border: 0 !important;
@@ -636,22 +636,22 @@
 
 /* ---------- Business ---------- */
 
-:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark).p-red {
+:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark, .goal, .name-tag, .sale-card, .dice-sum).p-red {
   --c: var(--red);
 }
-:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark).p-green {
+:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark, .goal, .name-tag, .sale-card, .dice-sum).p-green {
   --c: var(--green);
 }
-:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark).p-yellow {
+:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark, .goal, .name-tag, .sale-card, .dice-sum).p-yellow {
   --c: var(--yellow);
 }
-:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark).p-blue {
+:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark, .goal, .name-tag, .sale-card, .dice-sum).p-blue {
   --c: var(--blue);
 }
-:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark).p-purple {
+:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark, .goal, .name-tag, .sale-card, .dice-sum).p-purple {
   --c: var(--purple);
 }
-:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark).p-orange {
+:is(.own, .own-dot, .set-dots i, .bidders span, .bid-now small, .deed-owner, .who-btn, .sq-mark, .goal, .name-tag, .sale-card, .dice-sum).p-orange {
   --c: var(--orange);
 }
 
@@ -697,7 +697,28 @@
   stroke: color-mix(in srgb, #64748b 65%, var(--cell));
   stroke-width: 34;
 }
+.bz-streets rect {
+  fill: color-mix(in srgb, #86c56f 45%, transparent);
+  stroke: color-mix(in srgb, #64748b 65%, var(--cell));
+  stroke-width: 34;
+}
+/* The landmarks' plots, with a path to their squares. */
+.bz-plot {
+  cursor: pointer;
+}
+.bz-plot path {
+  fill: none;
+  stroke: var(--g);
+  stroke-width: 16;
+  stroke-opacity: 0.75;
+}
+.bz-plot rect {
+  fill: color-mix(in srgb, var(--g) 42%, #eafbe7);
+  stroke: var(--g);
+  stroke-width: 4;
+}
 .bz-streets .bz-dash {
+  fill: none;
   stroke: #fff;
   stroke-opacity: 0.75;
   stroke-width: 3;
@@ -816,15 +837,15 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 #bz-round {
-  top: calc(var(--cell-px) * 11.05);
-  font-size: calc(var(--cell-px) * 0.42);
+  top: calc(var(--cell-px) * 10.32);
+  font-size: calc(var(--cell-px) * 0.36);
 }
 #bz-pot {
-  top: calc(var(--cell-px) * 9.5);
+  top: calc(var(--cell-px) * 9.24);
   display: grid;
   justify-items: center;
-  font-size: calc(var(--cell-px) * 0.42);
-  padding: calc(var(--cell-px) * 0.12) calc(var(--cell-px) * 0.3);
+  font-size: calc(var(--cell-px) * 0.36);
+  padding: calc(var(--cell-px) * 0.08) calc(var(--cell-px) * 0.24);
   border-radius: calc(var(--cell-px) * 0.3);
   background: rgba(15, 23, 42, 0.35);
 }
@@ -835,7 +856,7 @@
   background: linear-gradient(#f59e0b, #b45309);
 }
 #bz-pot span {
-  font-size: calc(var(--cell-px) * 0.5);
+  font-size: calc(var(--cell-px) * 0.4);
   line-height: 1.1;
 }
 .is-3d .town,
@@ -903,9 +924,9 @@
 .sign {
   position: absolute;
   left: calc(var(--cell-px) * 3.42);
-  top: calc(var(--cell-px) * 4.3);
+  top: calc(var(--cell-px) * 4.35);
   width: calc(var(--cell-px) * 2.2);
-  height: calc(var(--cell-px) * 1.35);
+  height: calc(var(--cell-px) * 1.3);
 }
 .sign::before {
   content: '';
@@ -945,7 +966,8 @@
   line-height: 1.1;
 }
 .deck .b3-t small {
-  font-size: calc(var(--cell-px) * 0.23);
+  white-space: nowrap;
+  font-size: calc(var(--cell-px) * 0.2);
   font-weight: 800;
 }
 .deck {
@@ -980,6 +1002,129 @@
   }
 }
 
+/* The landmarks: pictures standing on their plots (board/sights.ts). */
+.sight {
+  position: absolute;
+  pointer-events: none;
+  transition: filter 0.4s;
+}
+.sight.pledged {
+  filter: grayscale(0.9) brightness(0.8);
+}
+.is-3d .sight {
+  /* Hinged where the front of its plot is, like everything that stands. */
+  backface-visibility: hidden;
+}
+/* The cars on the ring road. */
+.ring-car {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+  transform: translate(calc(var(--cell-px) * 3), calc(var(--cell-px) * 2.5));
+  animation: ring-road 26s linear infinite;
+}
+.rc-1 {
+  animation-delay: -14s;
+}
+.car-body,
+.car-cabin {
+  --b-front: color-mix(in srgb, var(--b-top) 70%, #000);
+  --b-side: color-mix(in srgb, var(--b-top) 55%, #000);
+}
+.car-cabin {
+  --b-front: #1e293b;
+  --b-side: #334155;
+}
+@keyframes ring-road {
+  0% {
+    transform: translate(calc(var(--cell-px) * 2.8), calc(var(--cell-px) * 2.5)) rotateZ(0deg);
+  }
+  31% {
+    transform: translate(calc(var(--cell-px) * 6.25), calc(var(--cell-px) * 2.5)) rotateZ(0deg);
+  }
+  34% {
+    transform: translate(calc(var(--cell-px) * 6.64), calc(var(--cell-px) * 2.9)) rotateZ(90deg);
+  }
+  47% {
+    transform: translate(calc(var(--cell-px) * 6.64), calc(var(--cell-px) * 5.62)) rotateZ(90deg);
+  }
+  50% {
+    transform: translate(calc(var(--cell-px) * 6.25), calc(var(--cell-px) * 6.02)) rotateZ(180deg);
+  }
+  81% {
+    transform: translate(calc(var(--cell-px) * 2.8), calc(var(--cell-px) * 6.02)) rotateZ(180deg);
+  }
+  84% {
+    transform: translate(calc(var(--cell-px) * 2.36), calc(var(--cell-px) * 5.62)) rotateZ(270deg);
+  }
+  97% {
+    transform: translate(calc(var(--cell-px) * 2.36), calc(var(--cell-px) * 2.9)) rotateZ(270deg);
+  }
+  100% {
+    transform: translate(calc(var(--cell-px) * 2.8), calc(var(--cell-px) * 2.5)) rotateZ(360deg);
+  }
+}
+/* Where the piece on its way will stop. */
+.goal {
+  position: absolute;
+  width: calc(100% / 9);
+  height: calc(100% / 13);
+  border: calc(var(--cell-px) * 0.09) solid var(--c);
+  border-radius: calc(var(--cell-px) * 0.12);
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+  box-shadow: 0 0 calc(var(--cell-px) * 0.35) var(--c), inset 0 0 0 calc(var(--cell-px) * 0.03) #fff;
+  animation: goal 0.7s ease-in-out infinite alternate;
+}
+@keyframes goal {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Whose piece it is: over it, always facing you and never smaller, however many share a square. */
+.name-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 88%;
+  width: max-content;
+  max-width: max(78px, calc(var(--cell-px) * 2.1));
+  transform-origin: 50% 100%;
+  --lift: calc(var(--cell-px) * (0.02 + var(--row, 0) * 0.36));
+  transform: translate(calc(-50% + var(--cell-px) * var(--aside, 0) * var(--k, 1)), 0) scale(var(--k, 1)) translateY(calc(var(--lift) * -1));
+  padding: 0.08em 0.42em 0.12em;
+  border-radius: 0.5em;
+  background: var(--c);
+  border: 1px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  font-size: max(9.5px, calc(var(--cell-px) * 0.23));
+  line-height: 1.15;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.name-tag b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.75), 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.name-tag.mine {
+  outline: 2px solid #111827;
+  border-width: 1.5px;
+}
+.is-3d .name-tag {
+  bottom: 16%;
+  --lift: calc(var(--cell-px) * (1.12 / var(--k, 1) + var(--row, 0) * 0.36));
+  /* A little nearer to you than anything that stands: neither a vehicle nor a landmark hides a name. */
+  transform: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1)) translateZ(calc(var(--cell-px) * 1.2)) translate(calc(-50% + var(--cell-px) * var(--aside, 0) * var(--k, 1)), 0) scale(var(--k, 1)) translateY(calc(var(--lift) * -1));
+}
+/* The names wait while someone moves: only the one on its way keeps its own. */
+#tokens:has(.hopping, .flying) .piece:not(.hopping, .flying) .name-tag {
+  opacity: 0.55;
+}
+
 /* The pieces: a figure on a round foot in its player's colour. */
 .fig-base {
   position: absolute;
@@ -998,16 +1143,18 @@
 }
 .piece .fig {
   inset: 0;
-  font-size: 58cqw;
   text-shadow: none;
+}
+.piece .fig canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .is-3d .piece .fig,
 .is-3d .token.piece .fig.tok-body {
-  inset: 34% 5% 11%;
-  font-size: 80cqw;
-  place-items: end center;
-  line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+  inset: auto 0 0;
+  height: 70.6%;
 }
 .piece.jailed .tok-squash::after {
   content: '';
@@ -1029,7 +1176,8 @@
   transform: translate(-50%, -50%);
   width: max-content;
   max-width: min(78%, 340px);
-  min-width: min(62%, 220px);
+  /* A small board: the panel may be wider than its middle. */
+  min-width: max(min(62%, 220px), min(256px, 88vw));
   pointer-events: auto;
   border-radius: 16px;
   background: var(--bg-2);
@@ -1077,6 +1225,38 @@
 }
 .pn-look .deed header {
   padding-right: 46px;
+}
+/* Its landmark, turning slowly under an open sky. */
+.deed-view {
+  position: relative;
+  height: 112px;
+  background: linear-gradient(#bfe5ff, #eaf7ff 62%, #a8d99a 62%, #8cc97d);
+}
+.sight-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.deed-view small {
+  position: absolute;
+  left: 8px;
+  bottom: 5px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  background: rgba(255, 253, 247, 0.85);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.deed-tip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px 10px;
+  padding: 7px 12px 8px;
+  font-size: 12.5px;
+  text-align: center;
+  background: #fff3cd;
+  color: #4a3208;
 }
 .deed table {
   width: 100%;
@@ -1787,5 +1967,180 @@ button.tr-deed.on {
   .ga-board,
   .ga-up {
     transition: none;
+  }
+}
+
+/* ---------- Business: what just happened ---------- */
+
+/* A property changes hands: its landmark comes up for everyone to see. */
+.sale-card {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: max-content;
+  max-width: min(76%, 300px);
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 3px solid var(--c);
+  background: #fffdf7;
+  color: #1f2430;
+  box-shadow: 0 20px 44px -8px rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  animation: sale-card var(--ms) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  pointer-events: none;
+}
+.sale-card > small {
+  justify-self: stretch;
+  padding: 4px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--c);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.sale-card .sight-pic {
+  width: 200px;
+  max-width: 100%;
+  height: 132px;
+  background: linear-gradient(#bfe5ff, #eaf7ff 62%, #a8d99a 62%, #8cc97d);
+}
+.sale-card b {
+  padding: 6px 14px 0;
+  font-size: 20px;
+  font-weight: 850;
+}
+.sale-card > span {
+  padding: 0 14px 9px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+@keyframes sale-card {
+  0% {
+    transform: translate(-50%, -20%) scale(0.5);
+    opacity: 0;
+  }
+  16%,
+  86% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -60%) scale(0.92);
+    opacity: 0;
+  }
+}
+/* What the dice add up to. */
+.dice-sum {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  min-width: 46px;
+  padding: 3px 11px 4px;
+  border-radius: 14px;
+  border: 2.5px solid #fff;
+  background: var(--c);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+  animation: dice-sum 1.9s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  pointer-events: none;
+}
+.dice-sum b {
+  font-size: 26px;
+  line-height: 1.05;
+  font-weight: 900;
+}
+.dice-sum small {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+@keyframes dice-sum {
+  0% {
+    transform: translate(-50%, 10%) scale(0.3);
+    opacity: 0;
+  }
+  14%,
+  82% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -90%) scale(0.9);
+    opacity: 0;
+  }
+}
+/* The line over the hint; tapping it opens the list. */
+.story {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 20px;
+  min-width: 0;
+  padding: 0 6px;
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.story[hidden] {
+  display: none;
+}
+.story span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-dock.has-story {
+  gap: 5px;
+}
+.table-dock.has-story .hint {
+  height: auto;
+  max-height: 2.8em;
+}
+.story-list {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.story-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 2px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.screen-table .callout.callout-long {
+  max-width: max(86%, min(290px, 92vw));
+}
+@media (max-height: 720px) {
+  .deed-view {
+    height: 62px;
+  }
+  .sale-card .sight-pic {
+    height: 104px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-car,
+  .goal {
+    animation: none;
+  }
+  /* Parked, and not in the same place. */
+  .rc-1 {
+    transform: translate(calc(var(--cell-px) * 5.4), calc(var(--cell-px) * 6.02)) rotateZ(180deg);
   }
 }

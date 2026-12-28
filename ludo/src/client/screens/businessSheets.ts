@@ -20,6 +20,8 @@ import {
   type Offer,
 } from '../../shared/business.js';
 import type { Color } from '../../shared/types.js';
+import { landmarkOf } from '../board/landmarks.js';
+import { sightHtml } from '../board/sights.js';
 import { play } from '../sound.js';
 import type { Shell } from '../tableShell.js';
 import { $, el, esc, modal, setHtml } from '../ui.js';
@@ -33,8 +35,8 @@ export const toneOf = (i: number): string => {
 };
 const buildings = (level: number): string => (level === HOTEL ? '🏨' : '🏠'.repeat(level));
 
-/** The title deed of a square, as on the back of its card: what it costs and what it earns. */
-export function deedHtml(s: PublicBusiness, i: number, nameOf: (c: Color) => string): string {
+/** The title deed of a square, as on the back of its card: its landmark, what it costs and what it earns. `tip`: a line about buying it. */
+export function deedHtml(s: PublicBusiness, i: number, nameOf: (c: Color) => string, tip = ''): string {
   const d = deedAt(i)!;
   const level = s.level[i];
   const set = siblings(i);
@@ -55,9 +57,11 @@ export function deedHtml(s: PublicBusiness, i: number, nameOf: (c: Color) => str
   return `
     <div class="deed ${toneOf(i)}${s.mortgaged[i] ? ' deed-pledged' : ''}">
       <header><span class="deed-icon">${d.icon}</span><b>${esc(d.name)}</b><span class="deed-price">${rupees(d.price)}</span></header>
+      <div class="deed-view">${sightHtml(i)}<small>${esc(landmarkOf(i)?.name ?? '')}</small></div>
       <table>${rows}</table>
       <footer>${d.kind === 'city' ? `A house costs ${rupees(d.house)} · ` : ''}Pledge for ${rupees(mortgageValue(i))}${boom > 1 ? ` · 📈 rents ×${boom} now` : ''}</footer>
       ${owner ? `<div class="deed-owner p-${owner}"><i></i>${esc(nameOf(owner))}${s.mortgaged[i] ? ' · 🔒 pledged, no rent' : ''}</div>` : ''}
+      ${tip ? `<div class="deed-tip">${tip}</div>` : ''}
     </div>`;
 }
 

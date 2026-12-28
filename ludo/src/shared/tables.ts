@@ -38,12 +38,6 @@ export const SNAKE_MS = 1700;
 export const LADDER_MS = 1100;
 export const SURPRISE_MS = 1500;
 export const SHIFT_MS = 700;
-export const BUSINESS_STEP_MS = 150;
-/** A card stays up long enough to be read. */
-export const CARD_MS = 2700;
-export const JUMP_MS = 900;
-export const MONEY_MS = 650;
-
 const SNAKES_MS: Partial<Record<SnakesEvent['type'], number>> = {
   roll: ROLL_MS,
   ladder: LADDER_MS,
@@ -58,33 +52,42 @@ const SNAKES_MS: Partial<Record<SnakesEvent['type'], number>> = {
   surrender: 900,
   rank: 900,
 };
-const BUSINESS_MS: Partial<Record<BusinessEvent['type'], number>> = {
-  roll: ROLL_MS,
-  salary: MONEY_MS,
-  rent: 950,
-  money: MONEY_MS,
-  gift: 300,
-  card: CARD_MS,
-  jail: 1300,
-  jailRoll: 800,
-  free: 700,
-  buy: 800,
-  auction: 700,
-  bid: 450,
-  drop: 300,
-  sold: 900,
-  unsold: 500,
-  build: 550,
-  sell: 450,
-  mortgage: 450,
-  redeem: 450,
-  offer: 400,
-  deal: 1200,
-  reject: 700,
-  debt: 700,
-  bankrupt: 1600,
-  again: 500,
-};
+/** One square of a Business piece's way: slow enough to count along. */
+export const BUSINESS_STEP_MS = 250;
+/** How long the last square, and the look at where it is, take after the walk. */
+export const ARRIVE_MS = 350;
+/** Business has more to take in than the other games (who paid whom, and what for), so what happens stays up long enough to be read. */
+export const BUSINESS_MS = {
+  /** The throw, and a moment to read the dice. */
+  roll: ROLL_MS + 500,
+  jump: 1200,
+  salary: 1000,
+  rent: 1900,
+  money: 1100,
+  gift: 450,
+  card: 3600,
+  jail: 1900,
+  jailRoll: 1200,
+  free: 1100,
+  buy: 1700,
+  auction: 1200,
+  bid: 700,
+  drop: 550,
+  sold: 1700,
+  unsold: 800,
+  build: 1000,
+  sell: 700,
+  mortgage: 800,
+  redeem: 800,
+  offer: 600,
+  deal: 2000,
+  reject: 1000,
+  debt: 1300,
+  bankrupt: 2300,
+  again: 700,
+} as const satisfies Partial<Record<BusinessEvent['type'] | 'jump', number>>;
+/** How much longer than in the other games a bot takes to make up its mind. */
+export const botPace = (kind: TableState['kind']): number => (kind === 'business' ? 1.3 : 1);
 
 /** Squares a Business piece walks: forwards round the board, or a few back. */
 export const walkOf = (e: { from: number; to: number; back?: true }): number => (e.back ? e.from - e.to + BOARD_LENGTH : e.to - e.from + BOARD_LENGTH) % BOARD_LENGTH;
@@ -96,8 +99,8 @@ export function tableMs(kind: TableState['kind'], events: readonly TableEvent[])
   let ms = 0;
   for (const e of events) {
     if (e.type === 'move' && 'steps' in e) ms += 150 + e.steps * SNAKES_STEP_MS;
-    else if (e.type === 'move') ms += e.jump ? JUMP_MS : 200 + walkOf(e) * BUSINESS_STEP_MS;
-    else ms += (kind === 'snakes' ? SNAKES_MS[e.type as SnakesEvent['type']] : BUSINESS_MS[e.type as BusinessEvent['type']]) ?? 0;
+    else if (e.type === 'move') ms += e.jump ? BUSINESS_MS.jump : ARRIVE_MS + walkOf(e) * BUSINESS_STEP_MS;
+    else ms += (kind === 'snakes' ? SNAKES_MS[e.type as SnakesEvent['type']] : BUSINESS_MS[e.type as keyof typeof BUSINESS_MS]) ?? 0;
   }
   return ms;
 }

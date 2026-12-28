@@ -302,6 +302,42 @@ describe('Business', () => {
     expect(q<HTMLButtonElement>('#trade').disabled).toBe(true); // nobody owns anything yet
   });
 
+  it('every vehicle carries its player’s name, mine marked as mine', () => {
+    mount(start());
+    expect([...document.querySelectorAll('.name-tag')].map((t) => t.textContent)).toEqual(['alice', 'bob', '🤖 Yellow']);
+    expect([...document.querySelectorAll('.name-tag.mine')].map((t) => t.textContent)).toEqual(['alice']);
+    expect(q('.piece.t-red').getAttribute('aria-label')).toBe("alice's auto-rickshaw");
+    // And a landmark stands at every property.
+    expect(document.querySelectorAll('.sight')).toHaveLength(SQUARES.filter((s) => ['city', 'station', 'utility'].includes(s.kind)).length);
+  });
+
+  it('tells what happened, in a line and as a list', async () => {
+    mount(start());
+    click('#story');
+    expect(topModal().textContent).toContain('Nothing yet');
+    modalButton('Close');
+    dice.push(1, 2);
+    await act({ act: 'roll' });
+    const city = SQUARES[3].name;
+    expect(q('#story').textContent).toBe(`You land on ${city}`);
+    // What buying it would mean.
+    expect(q('.deed-tip').textContent).toContain('Leaves you ₹14,200');
+    await act({ act: 'buy' });
+    click('#story');
+    const lines = [...topModal().querySelectorAll('li')].map((l) => l.textContent);
+    expect(lines).toEqual([`You buy ${city} for ₹800`, `You land on ${city}`, 'You rolled 1 + 2 = 3']);
+    modalButton('Close');
+  });
+
+  it('the deed says when buying completes a colour, and who has the rest of it', async () => {
+    const deed = (owner: Color) => {
+      mount(start((s) => ((s.owner[cityA] = owner), (s.pos.red = cityB), (s.turn.phase = 'buy'))));
+      return q('.deed-tip').textContent;
+    };
+    expect(deed('red')).toContain('Completes the colour: double rent, and you can build');
+    expect(deed('green')).toContain(`bob already has ${SQUARES[cityA].name}`);
+  });
+
   it('landing on a free city: its deed, and buying it', async () => {
     mount(start((s) => void (s.pos.red = (cityA - 3 + SQUARES.length) % SQUARES.length)));
     dice.push(1, 2);
@@ -323,7 +359,7 @@ describe('Business', () => {
   it('with a whole colour there is something to build: the turn waits for End turn', async () => {
     mount(start((s) => ((s.owner[cityA] = 'red'), (s.pos.red = cityB), (s.turn.phase = 'buy'))));
     await act({ act: 'buy' });
-    expect(hint()).toBe('Build something, trade, or end your turn');
+    expect(hint()).toBe(`You can build in ${SQUARES[cityA].name} and ${SQUARES[cityB].name}`);
     expect(acts()).toEqual(['🏘️', '🏗️ Build', 'End turn', '🤝']);
     expect(await send('#end')).toMatchObject({ act: 'end' });
     await act({ act: 'end' });

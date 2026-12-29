@@ -1,5 +1,7 @@
 import { GAME_INFO, GAME_KINDS, type GameKind } from '../shared/games.js';
-import { boxHtml } from './board/props.js';
+import { landmarkModel } from './board/landmarks.js';
+import { paintModel } from './board/sights.js';
+import { vehicleModel } from './board/vehicles.js';
 import { installPieces, pieceSvg } from './chess/pieces.js';
 import { esc } from './ui.js';
 
@@ -33,9 +35,9 @@ const ART: Record<GameKind, () => string> = {
       tiles += `<rect x="${i * 20}" y="0" width="20" height="18" fill="#fffdf7" stroke="#8a8f9c"/><rect x="${i * 20}" y="13" width="20" height="5" fill="${g[i]}"/><rect x="${i * 20}" y="82" width="20" height="18" fill="#fffdf7" stroke="#8a8f9c"/><rect x="${i * 20}" y="82" width="20" height="5" fill="${g[(i + 3) % 8]}"/>`;
       if (i) tiles += `<rect x="0" y="${2 + i * 16}" width="18" height="16" fill="#fffdf7" stroke="#8a8f9c"/><rect x="13" y="${2 + i * 16}" width="5" height="16" fill="${g[(i + 5) % 8]}"/><rect x="82" y="${2 + i * 16}" width="18" height="16" fill="#fffdf7" stroke="#8a8f9c"/><rect x="82" y="${2 + i * 16}" width="5" height="16" fill="${g[(i + 2) % 8]}"/>`;
     }
-    const tower = (x: number, y: number, h: number, look: number) => boxHtml({ x, y, w: 0.14, d: 0.13, h, cls: `tower tw-${look}` });
+    const model = (x: number, y: number, name: string) => `<span class="ga-up ga-model" style="--x:${x}%;--y:${y}%"><canvas data-model="${name}"></canvas></span>`;
     return `<svg viewBox="0 0 100 100"><rect width="100" height="100" rx="8" fill="#48a868"/>${tiles}</svg>
-      ${tower(0.25, 0.26, 0.26, 0)}${tower(0.45, 0.24, 0.4, 3)}${tower(0.64, 0.28, 0.2, 1)}${tower(0.3, 0.5, 0.14, 2)}<span class="ga-up ga-em" style="--x:62%;--y:70%">🚕</span>`;
+      ${model(34, 50, '37')}${model(68, 52, '18')}${model(38, 84, '39')}${model(72, 86, 'taxi')}`;
   },
   chess: () => {
     installPieces();
@@ -53,7 +55,24 @@ function pawn(x: number, y: number, color: string): string {
 
 export const gameArt = (kind: GameKind): string => `<span class="game-art ga-${kind}" aria-hidden="true"><span class="ga-board">${ART[kind]()}</span></span>`;
 
-/** The games to choose from, as cards. `cls`: extra classes; `on`: the chosen one, for a radio group. */
+/** Draws the models on the cards in `box`, as soon as they can be seen: some of the landmarks of Business, by square, and a taxi. */
+export function paintGameArt(box: Element): void {
+  const paint = (): void => {
+    if (!box.isConnected) return seen.disconnect();
+    for (const c of box.querySelectorAll<HTMLCanvasElement>('canvas[data-model]')) {
+      const { clientWidth: w, clientHeight: h } = c;
+      if (!w) continue;
+      const car = c.dataset.model === 'taxi';
+      const model = car ? vehicleModel('yellow')! : landmarkModel(Number(c.dataset.model))!;
+      const unit = Math.min(w / (car ? 1.05 : 1.35), h / (car ? 0.9 : model.extent.high * 0.9 + 0.62));
+      paintModel(c, [model], { w, h, unit, foot: unit * 0.3, yaw: car ? 28 : -24, up: 26 });
+    }
+  };
+  const seen = new ResizeObserver(paint);
+  seen.observe(box);
+}
+
+/** The games to choose from, as cards. After putting them on the page: `paintGameArt`. `cls`: extra classes; `on`: the chosen one, for a radio group. */
 export function gameCards(opts: { on?: GameKind; disabled?: boolean; radio?: boolean; small?: boolean }): string {
   return GAME_KINDS.map((k) => {
     const g = GAME_INFO[k];

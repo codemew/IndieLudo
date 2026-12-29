@@ -9,14 +9,18 @@ import { BoardDice } from '../board/boardDice.js';
 import { PieceLayer } from '../board/pieces.js';
 import { landmarkOf } from '../board/landmarks.js';
 import { SightLayer, paintModel, sightHtml, spinSights } from '../board/sights.js';
-import { businessBoardSvg, decksHtml, housesHtml, ownStyle, route, townHtml } from '../board/town.js';
+import { businessBoardSvg, decksHtml, homesSprite, ownStyle, route, townHtml, townSprites } from '../board/town.js';
+import { carModel } from '../board/townModels.js';
 import { VEHICLES, vehicleModel } from '../board/vehicles.js';
+import { slow3d } from '../board/render3d.js';
 import { is3d } from '../look.js';
+import { Coach } from '../coach.js';
 import { vibrate } from '../haptics.js';
 import { play, playStep } from '../sound.js';
 import { flyCoins, tableScreen, type Shell, type TableGame } from '../tableShell.js';
 import { $, confirmDialog, el, esc, modal, setHtml } from '../ui.js';
 import { storyOf } from './businessStory.js';
+import { adviceFor, lessonFor } from './businessTips.js';
 import { anyTrade, deedHtml, offerSide, openDeeds, openTrade, type PublicBusiness, type Sheet } from './businessSheets.js';
 
 /** Everyone's vehicle as an emoji, for lists. */
@@ -34,8 +38,9 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
   const sights = new SightLayer($(root, '#sights'), stage);
   const dice = new BoardDice($(root, '#props'), { x: 4.5, y: 7.7, size: 1.12 });
   const owners = $(root, '#owners');
-  const houses = $(root, '#houses');
-  const town = $(root, '.town');
+  /** What is built where, as it is drawn now, and on the whole board. */
+  const homes = new Map<number, number>();
+  let grown = -1;
   const panel = el('<div class="bz-panel no-orbit" hidden></div>');
   hud.appendChild(panel);
   let sheet: Sheet | null = null;
@@ -71,17 +76,32 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
     pieces.add(color, { label: `${username}'s ${VEHICLES[color]?.name ?? 'piece'}`, canvas, name: tagName(username), mine: color === sh.me() });
     pieces.get(color)!.querySelector('.name-tag')!.classList.add(`p-${color}`);
   }
+  /** The two on the ring road lie flat on it: seen from straight above. */
+  const paintRing = (): void => {
+    const unit = stage.cellPx;
+    if (unit) for (const c of root.querySelectorAll<HTMLCanvasElement>('[data-car]')) paintModel(c, [carModel(c.dataset.car!)], { w: unit * 0.6, h: unit * 0.4, unit, foot: unit * 0.2, yaw: 0, up: 89, sharp: stage.zoomed });
+  };
   stage.onLayout(() => {
     paintCars();
+    paintRing();
     pieces.arrangeTags();
   });
   stage.onTurn((yaw) => {
-    if (Math.abs(yaw - boardYaw) < (yaw === 0 ? 0.01 : 3)) return;
+    if (Math.abs(yaw - boardYaw) < (yaw === 0 ? 0.01 : 3) || (yaw !== 0 && slow3d())) return;
     boardYaw = yaw;
     paintCars();
   });
   // The names are as wide as their letters, and those may still be on their way.
   void document.fonts?.ready.then(() => !sh.gone() && pieces.arrangeTags());
+
+  // ---------- hints for new players ----------
+
+  const coach = new Coach($(root, '.table-dock'), () => adviceFor(sh.now(), sh.nameOf));
+  const paintCoach = (): void => {
+    const s = sh.now();
+    const me = sh.me();
+    coach.update((read) => (me && !s.auto ? lessonFor(s, me, sh.canAct(), read, sh.nameOf) : null), sh.canAct());
+  };
 
   // ---------- what happened ----------
 
@@ -125,14 +145,18 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
           owners.appendChild(mark);
         }
       }
-      const plot = houses.querySelector<HTMLElement>(`[data-plot="${i}"]`);
-      if (Number(plot?.dataset.level ?? 0) !== s.level[i]) {
-        plot?.remove();
-        if (s.level[i]) houses.appendChild(el(`<div class="plot" data-plot="${i}" data-level="${s.level[i]}">${housesHtml(i, s.level[i])}</div>`));
+      const level = s.level[i];
+      if ((homes.get(i) ?? 0) !== level) {
+        homes.set(i, level);
+        if (level) sights.put(`homes${i}`, homesSprite(i, level));
+        else sights.drop(`homes${i}`);
       }
     });
     const built = s.level.reduce((a, b) => a + b, 0);
-    town.style.setProperty('--grow', (0.45 + Math.min(1, built / 24) * 0.75).toFixed(2));
+    if (built !== grown) {
+      grown = built;
+      for (const [key, sprite] of townSprites(built)) sights.put(key, sprite);
+    }
   };
 
   const paintMiddle = (s: PublicBusiness): void => {
@@ -317,7 +341,16 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
       sheet?.close();
       sights.destroy();
     },
-    extra: () => [['📜 What happened', openStory]],
+    extra: () => [
+      ['📜 What happened', openStory],
+      [
+        Coach.on ? '💡 Turn the tips off' : '💡 Tips for new players',
+        () => {
+          Coach.set(!Coach.on);
+          paintCoach();
+        },
+      ],
+    ],
     onStory: openStory,
     sub: (s, seat: Seat) => `<b class="cash">${rupees(s.cash[seat.color] ?? 0)}</b> <span class="deeds-n">🏘️${ownedBy(s, seat.color).length}</span>${s.jail[seat.color] ? ' 🚔' : ''}`,
     hint(s) {
@@ -514,7 +547,7 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
           pay(work, e.color, -e.amount);
           work.level[e.square] = e.level;
           paintDeeds(work);
-          houses.querySelector(`[data-plot="${e.square}"] .box3:last-child`)?.classList.add('rise');
+          sights.rise(`homes${e.square}`);
           if (e.level === HOTEL) sh.callout('🏨 Grand opening!', SQUARES[e.square].name, 1100);
           else sh.callout('🏠 New house', `${SQUARES[e.square].name} · ${sh.who(e.color)}`, MS.build);
           await sleep(MS.build);
@@ -635,6 +668,7 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
       const trade = me ? `<button class="btn btn-side" data-act="trade" id="trade" aria-label="Offer a trade"${canOffer ? '' : ' disabled'}>🤝</button>` : '';
       setHtml(acts, me ? side + main + trade : side.replace('btn-side', 'btn-act').replace('🏘️<', '🏘️ Everyone’s property<'));
       sheet?.refresh();
+      paintCoach();
     },
   };
 }
@@ -652,7 +686,7 @@ export function businessScreen(root: HTMLElement): () => void {
         <div class="mark-layer" id="owners"></div>
         <div class="mark-layer bz-middle"><div id="bz-round"></div><div id="bz-pot"></div></div>
         <div class="prop-layer" id="sights"></div>
-        <div class="prop-layer" id="props">${townHtml()}${decksHtml()}<div class="houses" id="houses"></div></div>
+        <div class="prop-layer" id="props">${townHtml()}${decksHtml()}</div>
         <div class="token-layer" id="tokens"></div>`,
     }),
     make: makeBusiness,

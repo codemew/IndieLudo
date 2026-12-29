@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { landmarkModel, landmarkOf } from '../../src/client/board/landmarks.js';
 import { tagRows } from '../../src/client/board/pieces.js';
 import { SPOTS, sightHtml } from '../../src/client/board/sights.js';
-import { Solid } from '../../src/client/board/solid.js';
+import { BRIGHT, MESH_STRIDE, SHINE, Solid, THIN } from '../../src/client/board/solid.js';
+import { blockModel, carModel, fountainModel, homesModel, signModel, treeModel } from '../../src/client/board/townModels.js';
 import { VEHICLES, vehicleModel } from '../../src/client/board/vehicles.js';
 import { DEEDS, SQUARES, squareCell } from '../../src/shared/businessBoard.js';
 import type { Color } from '../../src/shared/types.js';
@@ -73,6 +74,63 @@ describe('solid models', () => {
     // One to the right, turned a quarter: towards you.
     expect(m.extent.wide).toBeCloseTo(Math.hypot(2.05, 0.55), 1);
     expect(new Solid().extent).toEqual({ high: 0, wide: 0 });
+  });
+});
+
+describe('the fine drawing, for the graphics card', () => {
+  /** The corners of a mesh: where, which way the surface looks, what it is made of. */
+  const corners = (m: Solid) => {
+    const mesh = m.mesh();
+    expect(mesh.length % (3 * MESH_STRIDE)).toBe(0);
+    return Array.from({ length: mesh.length / MESH_STRIDE }, (_, i) => ({ at: [...mesh.slice(i * MESH_STRIDE, i * MESH_STRIDE + 3)], n: [...mesh.slice(i * MESH_STRIDE + 3, i * MESH_STRIDE + 6)], kind: mesh[i * MESH_STRIDE + 9] }));
+  };
+
+  it('a box has rounded edges: directions in between, and nothing outside the box', () => {
+    const all = corners(new Solid().box({ w: 1, d: 1, h: 1, c: '#808080' }));
+    for (const { at, n } of all) {
+      expect(Math.max(Math.abs(at[0]), Math.abs(at[1]))).toBeLessThanOrEqual(0.50001);
+      expect(at[2]).toBeGreaterThanOrEqual(-1e-6);
+      expect(Math.hypot(...n)).toBeCloseTo(1, 4);
+      // It looks outwards.
+      expect(at[0] * n[0] + at[1] * n[1] + (at[2] - 0.5) * n[2]).toBeGreaterThan(0);
+    }
+    // The very corners are gone.
+    expect(all.some(({ at }) => Math.abs(at[0]) > 0.4999 && Math.abs(at[1]) > 0.4999)).toBe(false);
+  });
+
+  it('a turned shape is round and follows its outline; a cut stone keeps its edges', () => {
+    const ball = Array.from({ length: 7 }, (_, i) => [Math.max(0, Math.sin((i / 6) * Math.PI)), 1 - Math.cos((i / 6) * Math.PI)] as const);
+    for (const { at, n } of corners(new Solid().turn({ c: '#808080', p: ball }))) {
+      expect(Math.hypot(at[0], at[1], at[2] - 1)).toBeGreaterThan(0.94);
+      expect(Math.hypot(at[0], at[1], at[2] - 1)).toBeLessThan(1.02);
+      // On a ball the surface looks away from its middle.
+      expect(at[0] * n[0] + at[1] * n[1] + (at[2] - 1) * n[2]).toBeGreaterThan(0.93);
+    }
+    const looks = (hard: boolean) => new Set(corners(new Solid().turn({ c: '#808080', n: 8, hard, p: [[0.3, 0], [0, 0.5]] })).map(({ n }) => n.map((v) => v.toFixed(2)).join())).size;
+    expect(looks(true)).toBe(8);
+    expect(looks(false)).toBeGreaterThan(16);
+  });
+
+  it('lying down, raised, thin, bright and shiny parts come out as they should', () => {
+    const lying = corners(new Solid().turn({ c: '#808080', axis: 'x', p: [[0.1, -1], [0.1, 1]] }));
+    expect(Math.max(...lying.map(({ at }) => at[0]))).toBeCloseTo(1);
+    expect(Math.max(...lying.map(({ at }) => at[2]))).toBeLessThan(0.11);
+    const raised = corners(new Solid().at(0, 0, 0, (m) => m.line([0, 0, 0], [1, 0, 0], 0.01, '#808080'), 1, 0, 90));
+    expect(Math.max(...raised.map(({ at }) => at[2]))).toBeCloseTo(1, 1);
+    const sheet = corners(new Solid().sheet([[0, 0, 0], [1, 0, 0], [0, 0, 1]], '#f2b632', { bright: true }));
+    expect(sheet.map((c) => c.kind)).toEqual(Array(3).fill(BRIGHT + THIN + SHINE));
+  });
+
+  it('every model has one, of sound numbers, that a phone can hold', () => {
+    const town = [0, 1, 2, 3].map((k) => blockModel(k, 6));
+    const all = [...DEEDS.map((i) => landmarkModel(i)!), ...SIX.map((c) => vehicleModel(c)!), ...town, homesModel(4, true), homesModel(5, false), treeModel(0), treeModel(1), carModel('#f43f5e'), fountainModel(), signModel()];
+    let triangles = 0;
+    for (const m of all) {
+      const mesh = m.mesh();
+      expect(mesh.every(Number.isFinite)).toBe(true);
+      triangles += mesh.length / MESH_STRIDE / 3;
+    }
+    expect(triangles).toBeLessThan(180_000);
   });
 });
 

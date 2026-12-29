@@ -10,7 +10,7 @@ export const isGameKind = (v: unknown): v is GameKind => GAME_KINDS.includes(v a
 export const GAME_INFO: Record<GameKind, { name: string; icon: string; tagline: string; minutes: string }> = {
   ludo: { name: 'Ludo', icon: '🎲', tagline: 'Race home, capture, grow a moustache', minutes: '20–40 min' },
   snakes: { name: 'Snakes & Ladders', icon: '🐍', tagline: 'Climb fast, mind the snakes', minutes: '5–15 min' },
-  business: { name: 'Business', icon: '🏙️', tagline: 'Buy cities, build, trade, bankrupt your friends', minutes: '20–45 min' },
+  business: { name: 'Business', icon: '🏙️', tagline: 'Buy cities, build, trade, bankrupt your friends', minutes: '25–60 min' },
   chess: { name: 'Chess', icon: '♟️', tagline: 'Play a friend, or learn with a teacher', minutes: '10–40 min' },
 };
 

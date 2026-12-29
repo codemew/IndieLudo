@@ -132,7 +132,7 @@ export function tableScreen<S extends PublicTable, E extends TableEvent>(root: H
     <div class="players players-bottom players-${bottomRow.length}">${chips(bottomRow)}</div>
     <footer class="dock table-dock">
       <button class="story" id="story" hidden></button>
-      <div class="hint" id="hint"></div>
+      <div class="hint-row"><div class="hint" id="hint"></div></div>
       <div class="acts" id="acts"></div>
       <button class="btn btn-small btn-primary" id="takeback" hidden>🤖 Bot playing for you · Take back</button>
     </footer>`;

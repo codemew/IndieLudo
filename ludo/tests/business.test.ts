@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseBusiness, likesOffer, reserve, worthTo } from '../src/server/tableBots.js';
+import { chooseBusiness, likesOffer, reserve, worthTo } from '../src/shared/businessMind.js';
 import {
   DEFAULT_ROUNDS,
   MAX_OFFERS,

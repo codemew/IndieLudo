@@ -38,6 +38,9 @@ export const KEYS = {
   lastTable: 'ludo.lastTableId',
   /** '1': the 2D board instead of the 3D one. */
   flatBoard: 'ludo.flatBoard',
+  /** The tips for new players that were read (a list), and 'off' when nobody wants any. */
+  tipsRead: 'ludo.tipsRead',
+  tips: 'ludo.tips',
 };
 
 /** UUID for action ids; falls back to getRandomValues outside a secure context. */

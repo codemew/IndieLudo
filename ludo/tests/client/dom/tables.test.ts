@@ -308,7 +308,7 @@ describe('Business', () => {
     expect([...document.querySelectorAll('.name-tag.mine')].map((t) => t.textContent)).toEqual(['alice']);
     expect(q('.piece.t-red').getAttribute('aria-label')).toBe("alice's auto-rickshaw");
     // And a landmark stands at every property.
-    expect(document.querySelectorAll('.sight')).toHaveLength(SQUARES.filter((s) => ['city', 'station', 'utility'].includes(s.kind)).length);
+    expect(document.querySelectorAll('.sight[data-at]')).toHaveLength(SQUARES.filter((s) => ['city', 'station', 'utility'].includes(s.kind)).length);
   });
 
   it('tells what happened, in a line and as a list', async () => {
@@ -336,6 +336,67 @@ describe('Business', () => {
     };
     expect(deed('red')).toContain('Completes the colour: double rent, and you can build');
     expect(deed('green')).toContain(`bob already has ${SQUARES[cityA].name}`);
+  });
+
+  describe('hints for new players', () => {
+    const card = () => document.querySelector<HTMLElement>('.coach');
+    const again = () => (localStorage.removeItem('ludo.tips'), localStorage.removeItem('ludo.tipsRead'));
+    beforeEach(again);
+
+    it('explains things the first time they come up, and only then', async () => {
+      mount(start());
+      expect(card()!.textContent).toContain('Welcome to Business!');
+      // The button it is about glows.
+      expect(q('#roll').classList.contains('nudge')).toBe(true);
+      dice.push(1, 2);
+      await act({ act: 'roll' });
+      expect(card()!.textContent).toContain(`${SQUARES[3].name} is still free`);
+      expect(q('#roll')).toBeNull();
+      expect(q('[data-act=buy]').classList.contains('nudge')).toBe(true);
+      click('.coach-ok');
+      expect(card()).toBeNull();
+      expect(document.querySelector('.nudge')).toBeNull();
+      // Another game: both are known by now.
+      mount(start());
+      expect(card()).toBeNull();
+      expect(localStorage.getItem('ludo.tipsRead')).toBe('welcome,buy');
+    });
+
+    it('💡 says what a careful player would do now; it goes when the decision is made', async () => {
+      localStorage.setItem('ludo.tipsRead', 'welcome,buy,flags,look');
+      mount(start((s) => ((s.owner[cityA] = 'red'), (s.pos.red = cityB), (s.turn.phase = 'buy'))));
+      click('.tip-btn');
+      expect(card()!.textContent).toContain(`Buy ${SQUARES[cityB].name}!`);
+      expect(card()!.textContent).toContain('It completes your colour');
+      // Tapping it again puts it away.
+      click('.tip-btn');
+      expect(card()).toBeNull();
+      click('.tip-btn');
+      await act({ act: 'buy' });
+      expect(card()?.textContent ?? '').not.toContain('It completes your colour');
+      // Someone else's turn: nothing to ask.
+      await act({ act: 'end' });
+      expect(q('.tip-btn').hidden).toBe(true);
+    });
+
+    it('can be turned off for good, and on again from the menu', () => {
+      mount(start());
+      click('.coach-off');
+      expect(card()).toBeNull();
+      expect(q('.tip-btn').hidden).toBe(true);
+      mount(start());
+      expect(card()).toBeNull();
+      click('#menu');
+      [...topModal().querySelectorAll('button')].find((b) => b.textContent!.includes('Tips for new players'))!.click();
+      expect(card()!.textContent).toContain('Welcome');
+      expect(q('.tip-btn').hidden).toBe(false);
+    });
+
+    it('someone watching gets none', () => {
+      mount(start(), 9);
+      expect(card()).toBeNull();
+      expect(q('.tip-btn').hidden).toBe(true);
+    });
   });
 
   it('landing on a free city: its deed, and buying it', async () => {
@@ -449,13 +510,13 @@ describe('Business', () => {
     const btn = (a: string, i = cityA) => `.pr-btn[data-act="${a}"][data-square="${i}"]`;
     expect(await send(btn('build'))).toMatchObject({ act: 'build', square: cityA });
     await act({ act: 'build', square: cityA });
-    expect(q(`[data-plot="${cityA}"]`).dataset.level).toBe('1');
+    expect(q(`[data-homes="${cityA}"]`).dataset.level).toBe('1');
     // Even building: the other one is next, and a colour with houses on it can't be pledged.
     expect(q<HTMLButtonElement>(btn('build')).disabled).toBe(true);
     expect(q(btn('mortgage', cityB))).toBeNull();
     expect(await send(btn('sell'))).toMatchObject({ act: 'sell', square: cityA });
     await act({ act: 'sell', square: cityA });
-    expect(q(`[data-plot="${cityA}"]`)).toBeNull();
+    expect(q(`[data-homes="${cityA}"]`)).toBeNull();
     expect(await send(btn('mortgage'))).toMatchObject({ act: 'mortgage', square: cityA });
     await act({ act: 'mortgage', square: cityA });
     expect(q(`[data-own="${cityA}"]`).classList.contains('pledged')).toBe(true);
@@ -465,7 +526,7 @@ describe('Business', () => {
     (current as BusinessState).level[cityA] = 4;
     (current as BusinessState).level[cityB] = 4;
     await act({ act: 'build', square: cityA });
-    expect(q(`[data-plot="${cityA}"]`).dataset.level).toBe('5');
+    expect(q(`[data-homes="${cityA}"]`).dataset.level).toBe('5');
     click('[data-tab="green"]', topModal());
     expect(topModal().textContent).toContain('Nothing yet.');
     modalButton('Close');

@@ -5,7 +5,7 @@ import { BOT_LEVELS, CLOCKS } from '../../shared/chess/duel.js';
 import { GAME_INFO, seatsFor, type GameKind } from '../../shared/games.js';
 import { DEFAULT_BUSINESS_RULES, DEFAULT_CHESS_RULES, DEFAULT_SNAKES_RULES } from '../../shared/tables.js';
 import { CHESS_COLORS, MAX_SPECTATORS, MOVE_SECONDS_MAX, MOVE_SECONDS_MIN, POWERS, TEAMMATE, type Color, type LobbyMember, type PublicLobby } from '../../shared/types.js';
-import { gameCards, screenOf } from '../gameArt.js';
+import { gameCards, paintGameArt, screenOf } from '../gameArt.js';
 import { openHowToPlay } from '../howToPlay.js';
 import { POWER_INFO } from '../powerInfo.js';
 import { showError } from '../app.js';
@@ -154,6 +154,7 @@ export function lobbyScreen(root: HTMLElement): () => void {
     void act('lobby:rules', { moveSeconds: Number(moveTime.value) });
   };
   // Which game, and the other games' own rules.
+  paintGameArt($(root, '#game-pick'));
   root.querySelectorAll<HTMLButtonElement>('#game-pick .game-card').forEach((b) => (b.onclick = () => void act('lobby:game', { game: b.dataset.game })));
   $(root, '#how').onclick = () => openHowToPlay(state.lobby?.game ?? 'ludo');
   const checks = [...root.querySelectorAll<HTMLInputElement>('input[data-rule]')];

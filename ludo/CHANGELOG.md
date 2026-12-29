@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.5.0
+
+### Added
+- **Business: hints for new players.** The first time something comes up, a small card explains it and the button it is about glows: buying, auctions, jail, building, trading for the last city of a colour, debts and more, each once per device. The new **💡** button says what a careful player would do now and why (buy it or leave it, how high to bid, what to pledge first). The tips can be turned off on the card or in the menu.
+
+### Changed
+- **Business: finer 3D models.** The phone's graphics card draws them now: round domes and towers, rounded edges, light, gloss and soft shadows, and antialiasing on every edge. Taxi, auto-rickshaw, steam engine, aeroplane, trees and palms are remodelled. A device without a graphics card shows the plainer drawing.
+- **Business: a better board.** The lettering is crisp also on the leaning board. The town has real buildings that gain floors, a plaza with a fountain, a ring road with zebra crossings, flower beds and trees; houses, hotels and the piles of cards are new. The names on the corners no longer run into their pictures.
+- The Business card on the home screen shows some of the landmarks.
+
 ## 6.4.0
 
 ### Added

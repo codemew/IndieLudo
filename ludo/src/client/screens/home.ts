@@ -1,6 +1,6 @@
 import { AVATARS, avatarFace, isAvatarId } from '../../shared/avatars.js';
 import { GAME_INFO, seatsFor, type GameKind } from '../../shared/games.js';
-import { gameCards, screenOf } from '../gameArt.js';
+import { gameCards, paintGameArt, screenOf } from '../gameArt.js';
 import { MAX_SPECTATORS, type LobbySummary, type OnlineUser, type PublicLobby } from '../../shared/types.js';
 import { humanIds } from '../../shared/lobbyPeople.js';
 import { HistoryPanel } from '../history.js';
@@ -71,6 +71,7 @@ export function homeScreen(root: HTMLElement): () => void {
   $(root, '#menu').onclick = () => openMenu();
   $(root, '#me').onclick = () => profileDialog();
   $(root, '#create').onclick = () => createLobbyDialog();
+  paintGameArt($(root, '#games'));
   root.querySelectorAll<HTMLButtonElement>('#games .game-card').forEach((b) => {
     b.onclick = () => {
       play('tap');
@@ -356,6 +357,7 @@ function createLobbyDialog(picked?: GameKind): void {
     </form>`);
   const val = (n: string) => $<HTMLInputElement>(body, `[name=${n}]`).value;
   const errEl = $(body, '.form-error');
+  paintGameArt($(body, '.game-cards'));
   // The host can still change it in the lobby.
   body.querySelectorAll<HTMLButtonElement>('.game-card').forEach((b) => {
     b.onclick = () => {

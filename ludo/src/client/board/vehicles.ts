@@ -23,16 +23,24 @@ export const VEHICLES: Partial<Record<Color, Vehicle>> = {
     icon: '🛺',
     build(m) {
       const [c, dark] = ['#ef3340', '#a3121f'];
-      wheels(m, [-0.22], 0.2, 0.1);
-      m.wheel(0.3, 0, 0.09, 0.09, 0.07, TYRE, '#e2e8f0', true);
-      m.box({ x: -0.06, z: 0.09, w: 0.62, d: 0.42, h: 0.17, c, side: [[0, 0.03, 0.3, 0.08, dark]] });
-      m.box({ x: 0.3, z: 0.09, w: 0.14, d: 0.3, h: 0.24, c, side: [[0, 0.12, 0.09, 0.09, LAMP, 'round']], taper: 0.02 });
-      // Open sides, a windscreen, a round canopy.
-      m.box({ x: -0.22, z: 0.26, w: 0.24, d: 0.36, h: 0.12, c: '#374151' });
-      for (const y of [-0.19, 0.19]) for (const x of [-0.32, 0.03]) m.line([x, y, 0.24], [x, y, 0.55], 0.025, '#374151');
-      m.sheet([[0.24, -0.18, 0.32], [0.24, 0.18, 0.32], [0.14, 0.18, 0.56], [0.14, -0.18, 0.56]], GLASS, { bright: true, bias: 0.05 });
-      m.box({ x: -0.09, z: 0.55, w: 0.52, d: 0.44, h: 0.07, c: '#ffd23f', taper: 0.03, bias: 0.1 });
-      m.box({ x: -0.09, z: 0.62, w: 0.42, d: 0.36, h: 0.04, c: '#ffdf73', taper: 0.05, bias: 0.12 });
+      wheels(m, [-0.24], 0.19, 0.1);
+      m.wheel(0.32, 0, 0.09, 0.09, 0.07, TYRE, '#e2e8f0', true);
+      m.box({ x: -0.1, z: 0.08, w: 0.58, d: 0.4, h: 0.17, c, side: [[0, 0.03, 0.3, 0.08, dark]] });
+      // The nose, round and low, with its lamp.
+      m.box({ x: 0.22, z: 0.09, w: 0.16, d: 0.36, h: 0.24, c, taper: 0.02 });
+      m.turn({ x: 0.3, z: 0.1, n: 14, c, p: [[0.13, 0], [0.135, 0.1], [0.12, 0.2], [0.07, 0.25], [0, 0.265]] });
+      m.turn({ x: 0.41, z: 0.24, axis: 'x', n: 10, c: LAMP, p: [[0.045, 0], [0.04, 0.025], [0, 0.035]], bright: true });
+      // Open sides, a bench, a windscreen, and the round canopy.
+      m.box({ x: -0.27, z: 0.25, w: 0.12, d: 0.34, h: 0.17, c: '#374151', taper: 0.015 });
+      m.box({ x: -0.16, z: 0.25, w: 0.18, d: 0.34, h: 0.06, c: '#4b5563' });
+      for (const y of [-0.175, 0.175]) {
+        m.line([-0.34, y, 0.24], [-0.33, y, 0.56], 0.026, '#1f2937');
+        m.line([0.0, y, 0.24], [0.02, y, 0.56], 0.022, '#1f2937');
+        m.line([0.25, y * 0.9, 0.32], [0.15, y, 0.57], 0.024, '#1f2937');
+      }
+      m.sheet([[0.25, -0.15, 0.33], [0.25, 0.15, 0.33], [0.155, 0.165, 0.56], [0.155, -0.165, 0.56]], GLASS, { bright: true, bias: 0.05 });
+      m.box({ x: -0.09, z: 0.55, w: 0.54, d: 0.42, h: 0.05, c: '#ffd23f', taper: 0.015, bias: 0.1 });
+      m.box({ x: -0.09, z: 0.6, w: 0.5, d: 0.38, h: 0.045, c: '#ffd23f', taper: 0.05, bias: 0.12 });
     },
   },
   green: {
@@ -52,9 +60,19 @@ export const VEHICLES: Partial<Record<Color, Vehicle>> = {
     build(m) {
       const [c, dark] = ['#f7b500', '#1f2430'];
       wheels(m, [-0.25, 0.25], 0.19, 0.09);
-      m.box({ z: 0.08, w: 0.86, d: 0.38, h: 0.17, c, front: [[0, 0.06, 0.86, 0.035, dark], [0, 0.1, 0.012, 0.07, dark]], side: [[-0.12, 0.06, 0.08, 0.07, LAMP, 'round'], [0.12, 0.06, 0.08, 0.07, LAMP, 'round'], [0, 0.04, 0.13, 0.06, dark]] });
-      m.box({ x: -0.04, z: 0.25, w: 0.52, d: 0.35, h: 0.18, c, top: dark, taper: 0.05, front: [[-0.11, 0.03, 0.19, 0.12, GLASS], [0.11, 0.03, 0.19, 0.12, GLASS]], side: [[0, 0.03, 0.28, 0.12, GLASS]], bias: 0.05 });
-      m.box({ x: -0.04, z: 0.43, w: 0.1, d: 0.2, h: 0.07, c: '#fff7d6', side: [[0, 0.015, 0.15, 0.04, '#e23b3b']], bias: 0.1 });
+      // The good old round one: a belly, a bonnet and a boot, chrome at both ends.
+      m.box({ z: 0.08, w: 0.88, d: 0.38, h: 0.1, c, front: [[0, 0.055, 0.88, 0.03, dark], [0.02, 0.0, 0.01, 0.1, dark]] });
+      m.box({ x: 0.27, z: 0.17, w: 0.32, d: 0.34, h: 0.09, c, taper: 0.035 });
+      m.box({ x: -0.32, z: 0.17, w: 0.22, d: 0.34, h: 0.08, c, taper: 0.035 });
+      m.box({ x: -0.04, z: 0.17, w: 0.54, d: 0.37, h: 0.09, c, front: [[0.02, 0, 0.01, 0.09, dark], [0.08, 0.055, 0.045, 0.014, '#e2e8f0']] });
+      m.box({ x: -0.05, z: 0.255, w: 0.5, d: 0.35, h: 0.16, c, top: dark, taper: 0.055, front: [[-0.1, 0.02, 0.17, 0.11, GLASS], [0.1, 0.02, 0.17, 0.11, GLASS]], side: [[0, 0.02, 0.26, 0.11, GLASS]], bias: 0.05 });
+      for (const y of [-0.13, 0.13]) {
+        m.turn({ x: 0.43, y, z: 0.165, axis: 'x', n: 12, c: '#e2e8f0', p: [[0.05, 0], [0.045, 0.02]] });
+        m.turn({ x: 0.445, y, z: 0.165, axis: 'x', n: 12, c: LAMP, p: [[0.036, 0], [0.03, 0.02], [0, 0.028]], bright: true });
+        m.box({ x: -0.442, y, z: 0.15, w: 0.012, d: 0.06, h: 0.04, c: '#e23b3b' });
+      }
+      for (const x of [-0.45, 0.45]) m.box({ x, z: 0.075, w: 0.03, d: 0.4, h: 0.04, c: '#cbd5e1' });
+      m.box({ x: -0.05, z: 0.415, w: 0.09, d: 0.19, h: 0.065, c: '#fff7d6', side: [[0, 0.015, 0.14, 0.035, '#e23b3b']], bias: 0.1 });
     },
   },
   blue: {
@@ -65,14 +83,9 @@ export const VEHICLES: Partial<Record<Color, Vehicle>> = {
       wheels(m, [-0.27, -0.08, 0.1], 0.17, 0.09);
       wheels(m, [0.29], 0.15, 0.06);
       m.box({ z: 0.1, w: 0.84, d: 0.32, h: 0.07, c: '#23262e' });
-      m.at(0.1, 0, 0.31, (k) => {
-        const at = (t: number, x: number): readonly [number, number, number] => [x, Math.cos(t) * 0.14, Math.sin(t) * 0.14];
-        for (let i = 0; i < 14; i++) {
-          const [a, b] = [(i / 14) * 2 * Math.PI, ((i + 1) / 14) * 2 * Math.PI];
-          k.sheet([at(a, -0.22), at(b, -0.22), at(b, 0.24), at(a, 0.24)], c);
-        }
-        k.wheel(0.245, 0, 0, 0.145, 0.03, dark, '#f2b632');
-      });
+      m.turn({ x: 0.1, z: 0.31, axis: 'x', n: 18, c, p: [[0.145, -0.24], [0.145, 0.22], [0.125, 0.25], [0.06, 0.275], [0, 0.28]] });
+      m.turn({ x: 0.1, z: 0.31, axis: 'x', n: 16, c: '#f2b632', p: [[0.05, 0.27], [0.045, 0.29], [0, 0.295]], bias: 0.05 });
+      for (const x of [-0.06, 0.12]) m.turn({ x: 0.1, z: 0.31, axis: 'x', n: 18, c: '#f2b632', p: [[0.15, x], [0.15, x + 0.022]], bias: 0.02 });
       m.box({ x: -0.26, z: 0.17, w: 0.26, d: 0.36, h: 0.36, c, front: [[0, 0.17, 0.15, 0.13, GLASS]], side: [[0, 0.17, 0.2, 0.13, GLASS]] });
       m.box({ x: -0.26, z: 0.53, w: 0.34, d: 0.42, h: 0.04, c: dark, bias: 0.06 });
       m.turn({ x: 0.24, z: 0.42, n: 10, c: '#23262e', p: [[0.045, 0], [0.045, 0.11], [0.08, 0.19], [0.08, 0.21]], bias: 0.08 });

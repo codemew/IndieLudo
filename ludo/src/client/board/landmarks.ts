@@ -31,7 +31,11 @@ const onion = (m: Solid, x: number, y: number, z: number, r: number, c: string, 
   m.turn({ x, y, z: z + r * 2.05, n: 6, c: tip, p: [[r * 0.12, 0], [0, r * 0.7]], bias: 0.02 });
 };
 const dome = (m: Solid, x: number, y: number, z: number, r: number, c: string, high = 1, n = 14): void => {
-  m.turn({ x, y, z, c, n, p: [0, 0.3, 0.58, 0.82, 0.96, 1].map((k) => [r * Math.sqrt(Math.max(0, 1 - k * k)), r * k * high] as const) });
+  m.turn({ x, y, z, c, n, p: [0, 18, 36, 54, 72, 82, 90].map((a) => [r * Math.max(0, Math.cos((a * Math.PI) / 180)), r * Math.sin((a * Math.PI) / 180) * high] as const) });
+};
+/** A ball: leaves, smoke, foam. */
+export const ball = (m: Solid, x: number, y: number, z: number, r: number, c: string, bright = false): void => {
+  m.turn({ x, y, z, c, n: 9, bright, p: [-90, -55, -20, 15, 50, 75, 90].map((a) => [r * Math.max(0, Math.cos((a * Math.PI) / 180)), r * Math.sin((a * Math.PI) / 180)] as const) });
 };
 /** A little open pavilion on four posts under a dome. */
 const pavilion = (m: Solid, x: number, y: number, z: number, r: number, c: string): void => {
@@ -49,7 +53,14 @@ const palm = (m: Solid, x: number, y: number, h: number, lean = 0.06): void => {
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * 2 * Math.PI;
     const [s, c] = [Math.sin(a), Math.cos(a)];
-    m.sheet([[x, y, h + 0.02], [x + s * 0.13 + c * 0.05, y + c * 0.13 - s * 0.05, h + 0.06], [x + s * 0.27, y + c * 0.27, h - 0.06], [x + s * 0.13 - c * 0.05, y + c * 0.13 + s * 0.05, h + 0.06]], i % 2 ? '#2f9e4d' : '#48b865', { bias: 0.05 + lean });
+    // Each leaf rises, bends over and hangs down, folded along its middle.
+    const at = (r: number, side: number, z: number): readonly [number, number, number] => [x + s * r + c * side, y + c * r - s * side, h + z];
+    for (const e of [-1, 1]) {
+      const green = (i + (e > 0 ? 1 : 0)) % 2 ? '#2f9e4d' : '#43b162';
+      m.sheet([at(0, 0, 0.015), at(0.1, 0.045 * e, 0.045), at(0.12, 0, 0.065)], green, { bias: 0.05 + lean });
+      m.sheet([at(0.12, 0, 0.065), at(0.1, 0.045 * e, 0.045), at(0.2, 0.04 * e, 0.0), at(0.21, 0, 0.025)], green, { bias: 0.05 + lean });
+      m.sheet([at(0.21, 0, 0.025), at(0.2, 0.04 * e, 0.0), at(0.27, 0, -0.09)], green, { bias: 0.05 + lean });
+    }
   }
 };
 const pine = (m: Solid, x: number, y: number, s: number, c = '#2e7d4f'): void => {
@@ -57,8 +68,10 @@ const pine = (m: Solid, x: number, y: number, s: number, c = '#2e7d4f'): void =>
   for (const [z, r] of [[0.06, 0.13], [0.16, 0.1], [0.26, 0.07]]) m.turn({ x, y, z: z * s, n: 8, c, p: [[r * s, 0], [0, 0.17 * s]], bias: z * 0.1 });
 };
 export const tree = (m: Solid, x: number, y: number, s: number, c = LEAF): void => {
-  m.turn({ x, y, n: 6, c: '#7a5230', p: [[0.03 * s, 0], [0.025 * s, 0.2 * s]] });
-  m.turn({ x, y, z: 0.15 * s, n: 9, c, c2: '#4bae60', p: [[0.06 * s, 0], [0.17 * s, 0.08 * s], [0.18 * s, 0.18 * s], [0.11 * s, 0.29 * s], [0, 0.34 * s]] });
+  m.turn({ x, y, n: 6, c: '#7a5230', p: [[0.035 * s, 0], [0.024 * s, 0.12 * s], [0.024 * s, 0.24 * s]] });
+  ball(m, x, y, 0.33 * s, 0.15 * s, c);
+  ball(m, x - 0.09 * s, y + 0.05 * s, 0.25 * s, 0.1 * s, '#4bae60');
+  ball(m, x + 0.1 * s, y + 0.03 * s, 0.27 * s, 0.105 * s, '#379048');
 };
 /** A flag on a pole. */
 const flag = (m: Solid, x: number, y: number, z: number, h: number, c: string, size = 0.14): void => {
@@ -97,7 +110,7 @@ const CITY: Record<string, Landmark> = {
       m.sheet([[-0.11, -0.14, 0.73], [0.12, -0.14, 0.73], [0.14, 0.02, 0.38], [-0.13, 0.02, 0.38]], '#e8f8ff', { bright: true, bias: 0.12 });
       m.sheet([[-0.13, 0.02, 0.38], [0.14, 0.02, 0.38], [0.19, 0.16, 0.03], [-0.17, 0.16, 0.03]], '#bfe9fb', { bright: true, bias: 0.12 });
       for (const [x, z] of [[-0.05, 0.6], [0.04, 0.5], [0.0, 0.25], [0.09, 0.2], [-0.08, 0.15]]) m.line([x, 0.03, z], [x, 0.1, z - 0.13], 0.018, '#ffffff');
-      for (const [x, y] of [[-0.2, 0.18], [0.02, 0.22], [0.2, 0.2]]) m.turn({ x, y, z: 0.02, n: 7, c: '#ffffff', p: [[0.08, 0], [0.06, 0.05], [0, 0.08]], bright: true });
+      for (const [x, y, q] of [[-0.21, 0.17, 0.06], [-0.1, 0.22, 0.075], [0.02, 0.21, 0.08], [0.13, 0.22, 0.07], [0.22, 0.17, 0.055]]) ball(m, x, y, 0.03, q, '#f4fcff', true);
       pine(m, -0.32, -0.1, 0.01);
       m.at(-0.3, -0.16, 0.78, (k) => tree(k, 0, 0, 0.75));
       m.at(0.32, -0.2, 0.88, (k) => tree(k, 0, 0, 0.7));
@@ -194,8 +207,8 @@ const CITY: Record<string, Landmark> = {
     name: 'Christ Church',
     build(m) {
       // Snow on the ground, and hills behind.
-      m.turn({ x: -0.26, y: -0.3, n: 7, c: '#8fa3bd', rings: ['#7f94b0', '#f7fbff'], p: [[0.3, 0], [0.13, 0.5], [0, 0.78]] });
-      m.turn({ x: 0.28, y: -0.32, n: 7, c: '#8fa3bd', rings: ['#8a9fba', '#ffffff'], p: [[0.26, 0], [0.13, 0.34], [0, 0.6]] });
+      m.turn({ x: -0.26, y: -0.3, n: 7, hard: true, c: '#8fa3bd', rings: ['#7f94b0', '#f7fbff'], p: [[0.3, 0], [0.13, 0.5], [0, 0.78]] });
+      m.turn({ x: 0.28, y: -0.32, n: 7, hard: true, c: '#8fa3bd', rings: ['#8a9fba', '#ffffff'], p: [[0.26, 0], [0.13, 0.34], [0, 0.6]] });
       m.box({ y: 0.06, w: 0.94, d: 0.74, h: 0.04, c: '#e9f1f8' });
       m.box({ x: 0.1, y: 0.04, z: 0.04, w: 0.42, d: 0.34, h: 0.27, c: '#f5d469', side: row(3, 0.1, 0.05, 0.05, 0.15, '#4a6fa5', 'point'), front: row(4, 0.1, 0.05, 0.05, 0.15, '#4a6fa5', 'point') });
       m.roof({ x: 0.1, y: 0.04, z: 0.31, w: 0.46, d: 0.4, h: 0.21, c: '#e6eef6', gable: '#f5d469' });
@@ -264,8 +277,8 @@ const CITY: Record<string, Landmark> = {
       // Two wings of glass offices, and what is traded there.
       for (const x of [-0.3, 0.3]) m.box({ x, y: -0.16, z: 0.06, w: 0.2, d: 0.34, h: x < 0 ? 0.58 : 0.72, c: '#7fb4d6', top: '#dcecf6', front: Array.from({ length: 5 }, (_, i) => [0, 0.05 + i * 0.11, 0.16, 0.06, '#d6f1ff'] as const), side: Array.from({ length: 5 }, (_, i) => [0, 0.05 + i * 0.11, 0.28, 0.06, '#bfe4f7'] as const) });
       m.turn({ y: 0.12, z: 0.06, n: 12, c: '#475569', p: [[0.2, 0], [0.18, 0.06], [0.07, 0.09], [0.06, 0.16]] });
-      m.turn({ y: 0.12, z: 0.2, n: 8, c: '#7fe0ff', c2: '#c9f5ff', p: [[0.0, 0], [0.31, 0.36], [0.31, 0.4], [0.19, 0.53]], bias: 0.1 });
-      m.turn({ y: 0.12, z: 0.73, n: 8, c: '#f2fdff', c2: '#a5ebff', p: [[0.19, 0], [0, 0.001]], bias: 0.12 });
+      m.turn({ y: 0.12, z: 0.2, n: 8, hard: true, c: '#7fe0ff', c2: '#c9f5ff', p: [[0.0, 0], [0.31, 0.36], [0.31, 0.4], [0.19, 0.53]], bias: 0.1 });
+      m.turn({ y: 0.12, z: 0.73, n: 8, hard: true, c: '#f2fdff', c2: '#a5ebff', p: [[0.19, 0], [0, 0.001]], bias: 0.12 });
       for (const [x, z] of [[0.27, 0.86], [-0.3, 0.78]]) {
         m.line([x - 0.05, 0.14, z], [x + 0.05, 0.14, z], 0.014, '#ffffff');
         m.line([x, 0.14, z - 0.06], [x, 0.14, z + 0.06], 0.014, '#ffffff');
@@ -342,6 +355,7 @@ const CITY: Record<string, Landmark> = {
     name: 'Church of Panjim',
     build(m) {
       const w = '#fdfdfb';
+      m.box({ y: 0.02, w: 0.98, d: 0.92, h: 0.03, c: '#b9a78a', top: '#e8d9b4' });
       // The white stairs that cross before it.
       for (let i = 0; i < 4; i++) m.box({ y: 0.36 - i * 0.09, w: 0.62 - i * 0.05, d: 0.12, h: 0.06 + i * 0.05, c: i % 2 ? '#e6eef4' : w, top: '#ffffff' });
       for (const s of [-1, 1]) {
@@ -491,16 +505,11 @@ const OTHER: Record<string, Landmark> = {
       for (const y of [0.14, 0.32]) m.box({ y, z: 0.03, w: 0.98, d: 0.02, h: 0.02, c: '#cbd5e1' });
       // The engine under steam.
       m.box({ x: 0.02, y: 0.23, z: 0.07, w: 0.62, d: 0.17, h: 0.06, c: '#2b303b' });
-      m.at(-0.02, 0.23, 0.2, (k) => {
-        for (let i = 0; i < 12; i++) {
-          const [a, b] = [(i / 12) * 2 * Math.PI, ((i + 1) / 12) * 2 * Math.PI];
-          const p = (t: number, x: number): readonly [number, number, number] => [x, Math.cos(t) * 0.08, Math.sin(t) * 0.08];
-          k.sheet([p(a, -0.26), p(b, -0.26), p(b, 0.12), p(a, 0.12)], '#2f8f52');
-        }
-        k.wheel(-0.265, 0, 0, 0.08, 0.02, '#23262e', '#f2b632');
-      });
+      m.turn({ y: 0.23, z: 0.2, axis: 'x', n: 14, c: '#2f8f52', p: [[0, -0.3], [0.05, -0.295], [0.08, -0.27], [0.08, 0.12]] });
+      m.turn({ y: 0.23, z: 0.2, axis: 'x', n: 14, c: '#f2b632', p: [[0, -0.31], [0.035, -0.305], [0.035, -0.29]] });
+      for (const x of [-0.18, -0.02]) m.turn({ y: 0.23, z: 0.2, axis: 'x', n: 14, c: '#f2b632', p: [[0.084, x], [0.084, x + 0.018]] });
       m.turn({ x: -0.2, y: 0.23, z: 0.27, n: 8, c: '#23262e', p: [[0.025, 0], [0.025, 0.09], [0.045, 0.13]], bias: 0.05 });
-      for (const [x, z, r] of [[-0.16, 0.46, 0.05], [-0.08, 0.55, 0.065], [0.03, 0.62, 0.08]]) m.turn({ x, y: 0.23, z, n: 9, c: '#f4f7fa', p: [[0, 0], [r, r * 0.6], [r, r * 1.2], [0, r * 1.8]], bright: true, bias: 0.15 });
+      for (const [x, z, r] of [[-0.16, 0.46, 0.05], [-0.08, 0.55, 0.065], [0.03, 0.62, 0.08]]) ball(m, x, 0.23, z + r, r, '#f4f7fa', true);
       m.box({ x: 0.2, y: 0.23, z: 0.13, w: 0.19, d: 0.18, h: 0.21, c: '#2f8f52', top: '#23262e', front: [[0, 0.09, 0.11, 0.08, GLASS]], side: [[0, 0.09, 0.1, 0.08, GLASS]], bias: 0.04 });
       m.at(0, 0.23, 0.03, (k) => wheels(k, [-0.22, -0.06, 0.1, 0.24], 0.085, 0.055));
     },
@@ -530,18 +539,18 @@ const OTHER: Record<string, Landmark> = {
       m.box({ x: 0.18, y: -0.3, z: 0.03, w: 0.6, d: 0.2, h: 0.17, c: '#cfd8e2', front: [[0, 0.03, 0.54, 0.1, '#3c6a96']] });
       // A plane that has just left the ground.
       m.at(0.08, 0.1, 0.36, (k) => {
-        const body = (x: number, t: number, r: number): readonly [number, number, number] => [x, Math.cos(t) * r, Math.sin(t) * r + x * 0.22];
-        const ring = [[-0.36, 0.015], [-0.3, 0.05], [0.18, 0.055], [0.36, 0.02]];
-        for (let j = 0; j < 3; j++) for (let i = 0; i < 10; i++) {
-          const [a, b] = [(i / 10) * 2 * Math.PI, ((i + 1) / 10) * 2 * Math.PI];
-          k.sheet([body(ring[j][0], a, ring[j][1]), body(ring[j][0], b, ring[j][1]), body(ring[j + 1][0], b, ring[j + 1][1]), body(ring[j + 1][0], a, ring[j + 1][1])], i > 5 && i < 9 ? '#d5dee8' : '#ffffff');
+        k.turn({ axis: 'x', n: 14, c: '#ffffff', p: [[0, -0.4], [0.028, -0.385], [0.05, -0.33], [0.06, -0.24], [0.06, 0.14], [0.045, 0.27], [0.018, 0.4], [0, 0.41]] });
+        // Wings, engines, the tail.
+        for (const s of [-1, 1]) {
+          k.sheet([[-0.1, s * 0.05, -0.02], [0.09, s * 0.05, -0.02], [0.24, s * 0.42, 0.03], [0.15, s * 0.42, 0.03]], '#dfe7ef', { bias: s * 0.1 });
+          k.sheet([[-0.1, s * 0.05, -0.035], [0.09, s * 0.05, -0.035], [0.24, s * 0.42, 0.025], [0.15, s * 0.42, 0.025]], '#b9c6d4', { bias: s * 0.09 });
+          k.turn({ x: 0.0, y: s * 0.2, z: -0.045, axis: 'x', n: 10, c: '#e23b3b', p: [[0, -0.08], [0.026, -0.078], [0.03, -0.03], [0.018, 0.06], [0, 0.065]] });
+          k.sheet([[0.27, s * 0.02, 0.02], [0.37, s * 0.02, 0.02], [0.43, s * 0.16, 0.035], [0.37, s * 0.16, 0.035]], '#e23b3b', { bias: s * 0.08 });
+          for (let i = 0; i < 6; i++) k.box({ x: -0.2 + i * 0.07, y: s * 0.056, z: 0.004, w: 0.032, d: 0.012, h: 0.026, c: '#28405e', bias: s * 0.14 });
         }
-        k.sheet([[-0.08, 0.04, -0.03], [0.1, 0.04, 0.01], [0.22, 0.4, 0.05], [0.13, 0.4, 0.03]], '#dfe7ef', { bias: 0.1 });
-        k.sheet([[-0.08, -0.04, -0.03], [0.1, -0.04, 0.01], [0.22, -0.4, 0.05], [0.13, -0.4, 0.03]], '#dfe7ef', { bias: -0.1 });
-        k.sheet([[0.22, 0, 0.09], [0.36, 0, 0.09], [0.42, 0, 0.28], [0.34, 0, 0.27]], '#e23b3b', { bias: 0.02 });
-        k.sheet([[0.26, 0, 0.07], [0.35, 0, 0.08], [0.41, 0.14, 0.1], [0.35, 0.14, 0.09]], '#e23b3b', { bias: 0.08 });
-        for (let i = 0; i < 5; i++) k.box({ x: -0.18 + i * 0.075, y: 0.052, z: (-0.18 + i * 0.075) * 0.22 + 0.005, w: 0.035, d: 0.008, h: 0.03, c: '#28405e', bias: 0.14 });
-      });
+        k.box({ x: 0.335, z: 0.04, w: 0.12, d: 0.014, h: 0.2, c: '#e23b3b', bias: 0.02 });
+        k.box({ x: -0.345, z: 0.012, w: 0.03, d: 0.06, h: 0.03, c: '#28405e', bias: 0.05 });
+      }, 1, 0, 12);
     },
   },
   Harbour: {

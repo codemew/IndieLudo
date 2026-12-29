@@ -208,6 +208,7 @@ export class Stage {
     const s = this.plane.style;
     if (!is3d()) {
       s.transform = '';
+      for (const fn of this.turned) fn(0);
       return;
     }
     s.setProperty('--tilt', `${this.lean.toFixed(2)}deg`);

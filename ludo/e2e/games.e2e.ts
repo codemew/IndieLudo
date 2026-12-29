@@ -190,6 +190,14 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
       await shot(bob, `business-${v.name}`);
     }
     await bob.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    // A new player is told what to do, by the button it is about; it goes away for good.
+    expect(await text(first[0], '.coach')).toContain('Welcome to Business!');
+    expect(await first[0].$eval('#roll', (b) => b.classList.contains('nudge'))).toBe(true);
+    await tap(first[0], '.coach-ok');
+    expect(await first[0].$('.coach')).toBeNull();
+    await tap(first[0], '.tip-btn');
+    expect(await text(first[0], '.coach')).toContain('Roll the dice');
+    await tap(first[0], '.coach-ok');
     // Whose vehicle is whose: a name on each, whole and on the screen, and neither covers the other.
     for (const view of ['3D', '2D']) {
       const tags = await alice.$$eval('.name-tag', (all) => all.map((e) => ({ name: e.textContent, ...JSON.parse(JSON.stringify(e.getBoundingClientRect())) })) as { name: string; left: number; right: number; top: number; bottom: number }[]);
@@ -198,7 +206,7 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
       const [a, b] = tags;
       expect(a.bottom <= b.top + 1 || b.bottom <= a.top + 1 || a.right <= b.left + 1 || b.right <= a.left + 1, view).toBe(true);
       // Every landmark is drawn, and touching one opens the deed of its own city.
-      expect(await alice.$$eval('.sight', (all) => all.filter((c) => (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, (c as HTMLCanvasElement).width, (c as HTMLCanvasElement).height).data.some(Boolean)).length), view).toBe(28);
+      expect(await alice.$$eval('.sight[data-at]', (all) => all.filter((c) => (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, (c as HTMLCanvasElement).width, (c as HTMLCanvasElement).height).data.some(Boolean)).length), view).toBe(28);
       for (const name of ['Delhi', 'Agra', 'Goa', 'Kolkata']) {
         const at = await alice.$eval(`.sight[data-at="${SQUARES.findIndex((s) => s.name === name)}"]`, (c) => {
           const r = c.getBoundingClientRect();

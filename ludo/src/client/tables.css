@@ -93,33 +93,6 @@
   transform-origin: 100% 50%;
   transform: rotateY(90deg);
 }
-/* A pitched roof: the gables grow into it, two slopes lie on top. */
-.has-roof .b3-e,
-.has-roof .b3-w {
-  width: calc(var(--cell-px) * (var(--h) + var(--r)));
-}
-.has-roof .b3-e {
-  clip-path: polygon(0 0, calc(var(--h) / (var(--h) + var(--r)) * 100%) 0, 100% 50%, calc(var(--h) / (var(--h) + var(--r)) * 100%) 100%, 0 100%);
-}
-.has-roof .b3-w {
-  clip-path: polygon(100% 0, calc(var(--r) / (var(--h) + var(--r)) * 100%) 0, 0 50%, calc(var(--r) / (var(--h) + var(--r)) * 100%) 100%, 100% 100%);
-}
-.b3-r {
-  left: -6%;
-  width: 112%;
-  background: var(--b-roof);
-}
-.b3-rs {
-  bottom: 0;
-  transform-origin: 50% 100%;
-  transform: translateZ(calc(var(--cell-px) * var(--h))) rotateX(calc(var(--lean) * -1));
-}
-.b3-rn {
-  top: 0;
-  transform-origin: 50% 0;
-  transform: translateZ(calc(var(--cell-px) * var(--h))) rotateX(var(--lean));
-  filter: brightness(0.82);
-}
 .is-flat .box3 {
   box-shadow: 0 calc(var(--cell-px) * 0.03) calc(var(--cell-px) * 0.08) rgba(0, 0, 0, 0.55);
 }
@@ -692,15 +665,28 @@
 .bz-green {
   fill: color-mix(in srgb, #2f8f52 74%, var(--cell));
 }
+.bz-streets rect,
 .bz-streets path {
   fill: none;
-  stroke: color-mix(in srgb, #64748b 65%, var(--cell));
+}
+.bz-streets .bz-kerb {
+  fill: color-mix(in srgb, #8fce74 60%, transparent);
+  stroke: #e7ecef;
+  stroke-width: 42;
+}
+.bz-streets .bz-road {
+  stroke: color-mix(in srgb, #5b6675 78%, var(--cell));
   stroke-width: 34;
 }
-.bz-streets rect {
-  fill: color-mix(in srgb, #86c56f 45%, transparent);
-  stroke: color-mix(in srgb, #64748b 65%, var(--cell));
-  stroke-width: 34;
+.bz-streets .bz-dash {
+  stroke: #fff;
+  stroke-opacity: 0.8;
+  stroke-width: 2.6;
+  stroke-dasharray: 14 12;
+}
+.bz-streets .bz-walk {
+  stroke: #ead9b4;
+  stroke-width: 15;
 }
 /* The landmarks' plots, with a path to their squares. */
 .bz-plot {
@@ -709,20 +695,48 @@
 .bz-plot path {
   fill: none;
   stroke: var(--g);
-  stroke-width: 16;
-  stroke-opacity: 0.75;
+  stroke-width: 15;
+  stroke-opacity: 0.8;
 }
 .bz-plot rect {
-  fill: color-mix(in srgb, var(--g) 42%, #eafbe7);
-  stroke: var(--g);
+  fill: color-mix(in srgb, var(--g) 38%, #eafbe7);
+  stroke: color-mix(in srgb, var(--g) 88%, #fff);
   stroke-width: 4;
 }
-.bz-streets .bz-dash {
-  fill: none;
+.bz-plaza {
+  fill: #dcc89e;
+}
+.bz-plaza-in {
+  fill: #f1e4c3;
+  stroke: #cdb684;
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+.bz-streets .bz-zebra {
   stroke: #fff;
-  stroke-opacity: 0.75;
-  stroke-width: 3;
-  stroke-dasharray: 14 12;
+  stroke-width: 3.6;
+}
+.bz-bed ellipse {
+  fill: #3d8a4d;
+}
+.fl-0 {
+  fill: #ff7aa8;
+}
+.fl-1 {
+  fill: #ffd84d;
+}
+.fl-2 {
+  fill: #fff;
+}
+.bz-rug-edge {
+  fill: rgba(4, 30, 16, 0.4);
+}
+/* A line of shade where the squares end and the green begins. */
+.bz-frame {
+  fill: none;
+  stroke: rgba(4, 30, 16, 0.38);
+  stroke-width: 5;
+  pointer-events: none;
 }
 .bz-rug {
   fill: #9f1239;
@@ -738,6 +752,14 @@
   fill: var(--cell);
   stroke: color-mix(in srgb, #1e293b 55%, var(--grid));
   stroke-width: 2.5;
+}
+/* Twice as fine as the screen: the leaning board shows its letters smaller and turned, and this keeps them crisp. */
+.town-svg {
+  width: 200%;
+  height: 200%;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+  will-change: transform;
 }
 .bz-tile {
   cursor: pointer;
@@ -859,149 +881,87 @@
   font-size: calc(var(--cell-px) * 0.4);
   line-height: 1.1;
 }
-.is-3d .town,
-.is-3d .houses,
-.is-3d .plot {
+.is-3d .town {
   transform-style: preserve-3d;
 }
-.town,
-.houses,
-.plot {
+.town {
   position: absolute;
   inset: 0;
 }
-.tower {
-  --bh: calc(var(--h) * var(--grow, 1));
-}
-.tower .b3-t {
-  transform: translateZ(calc(var(--cell-px) * var(--bh)));
-  transition: transform 1s cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-.tower .b3-s {
-  height: calc(var(--cell-px) * var(--bh));
-}
-.tower .b3-e,
-.tower .b3-w {
-  width: calc(var(--cell-px) * var(--bh));
-}
-.tw-0 {
-  --wall: #64748b;
-  --glass: #bae6fd;
-  --b-top: #94a3b8;
-}
-.tw-1 {
-  --wall: #b45309;
-  --glass: #fde68a;
-  --b-top: #d97706;
-}
-.tw-2 {
-  --wall: #475569;
-  --glass: #a7f3d0;
-  --b-top: #7c8aa0;
-}
-.tw-3 {
-  --wall: #9f1239;
-  --glass: #fecdd3;
-  --b-top: #be3455;
-}
-.tower {
-  --b-front: repeating-linear-gradient(transparent 0 18%, var(--wall) 18% 30%), repeating-linear-gradient(90deg, var(--wall) 0 10%, var(--glass) 10% 25%);
-  --b-side: repeating-linear-gradient(90deg, transparent 0 18%, color-mix(in srgb, var(--wall) 75%, #000) 18% 30%), repeating-linear-gradient(color-mix(in srgb, var(--wall) 75%, #000) 0 10%, color-mix(in srgb, var(--glass) 75%, #000) 10% 25%);
-}
-.tower .b3-t {
-  box-shadow: inset 0 0 0 calc(var(--cell-px) * 0.06) rgba(255, 255, 255, 0.35);
-}
-.tree {
-  position: absolute;
-  left: calc(var(--cell-px) * var(--x));
-  top: calc(var(--cell-px) * var(--y));
-  width: calc(var(--cell-px) * 0.6);
-  height: calc(var(--cell-px) * 0.62);
-  font-size: calc(var(--cell-px) * 0.48);
-  line-height: 1.25;
-  text-align: center;
-}
+/* The letters on the sign (its board is a picture behind them). */
 .sign {
   position: absolute;
-  left: calc(var(--cell-px) * 3.42);
-  top: calc(var(--cell-px) * 4.35);
-  width: calc(var(--cell-px) * 2.2);
-  height: calc(var(--cell-px) * 1.3);
-}
-.sign::before {
-  content: '';
-  position: absolute;
-  inset: 40% 18% 0;
-  border: solid #7c4a1e;
-  border-width: 0 calc(var(--cell-px) * 0.09);
+  left: calc(var(--cell-px) * 3.3);
+  top: calc(var(--cell-px) * 4.57);
+  width: calc(var(--cell-px) * 2.4);
+  height: calc(var(--cell-px) * 1.21);
 }
 .sign b {
   position: absolute;
-  inset: 0 0 32%;
+  inset: 13% 0 41%;
   display: grid;
   place-items: center;
-  font-size: calc(var(--cell-px) * 0.4);
+  font-size: calc(var(--cell-px) * 0.37);
   font-weight: 900;
   letter-spacing: 0.02em;
   color: #fff7d6;
-  text-shadow: 0 calc(var(--cell-px) * 0.03) 0 #7c2d12;
-  border-radius: calc(var(--cell-px) * 0.12);
-  border: calc(var(--cell-px) * 0.06) solid #fcd34d;
-  background: linear-gradient(#e11d48, #9f1239);
+  text-shadow: 0 calc(var(--cell-px) * 0.03) 0 #6d1020, 0 calc(var(--cell-px) * 0.045) calc(var(--cell-px) * 0.05) rgba(0, 0, 0, 0.5);
 }
-.is-flat .sign {
-  top: calc(var(--cell-px) * 4.1);
+.is-3d .sign {
+  transform: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1)) translateZ(calc(var(--cell-px) * 0.12));
 }
-.deck .b3-t {
+/* The piles of cards: thin ones, one above the other. */
+.pile {
+  position: absolute;
+  left: calc(var(--cell-px) * var(--x));
+  top: calc(var(--cell-px) * var(--y));
+  width: calc(var(--cell-px) * 1.34);
+  height: calc(var(--cell-px) * 0.95);
+  transform-style: preserve-3d;
+}
+.pile i,
+.pile-top {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--cell-px) * 0.09);
+}
+.pile i {
+  background: linear-gradient(135deg, #fff, #dbe3ec);
+  box-shadow: 0 0 0 0.5px rgba(71, 85, 105, 0.55);
+}
+.pile i:first-child {
+  box-shadow: 0 calc(var(--cell-px) * 0.05) calc(var(--cell-px) * 0.16) rgba(0, 20, 8, 0.55);
+}
+.is-3d .pile i {
+  transform: translateZ(calc(var(--cell-px) * 0.045 * var(--i)));
+}
+.is-3d .pile-top {
+  transform: translateZ(calc(var(--cell-px) * 0.25));
+}
+.pile-top {
   display: grid;
   place-items: center;
   align-content: center;
-  border-radius: calc(var(--cell-px) * 0.06);
-  border: calc(var(--cell-px) * 0.05) solid #fff;
+  border: calc(var(--cell-px) * 0.045) solid #fff;
   color: #fff;
-  font-style: normal;
+  background: var(--face);
+  box-shadow: inset 0 0 0 calc(var(--cell-px) * 0.02) rgba(255, 255, 255, 0.35), inset 0 calc(var(--cell-px) * 0.2) calc(var(--cell-px) * 0.3) rgba(255, 255, 255, 0.16);
 }
-.deck .b3-t b {
-  font-size: calc(var(--cell-px) * 0.46);
+.pile-top b {
+  font-size: calc(var(--cell-px) * 0.42);
   line-height: 1.1;
 }
-.deck .b3-t small {
+.pile-top small {
   white-space: nowrap;
   font-size: calc(var(--cell-px) * 0.2);
   font-weight: 800;
 }
-.deck {
-  --b-front: repeating-linear-gradient(#fff 0 12%, #cbd5e1 12% 20%);
-  --b-side: repeating-linear-gradient(90deg, #fff 0 12%, #cbd5e1 12% 20%);
+.pile-luck {
+  --face: linear-gradient(135deg, #a855f7, #6d28d9);
 }
-.deck-luck {
-  --b-top: linear-gradient(135deg, #a855f7, #6d28d9);
+.pile-news {
+  --face: linear-gradient(135deg, #f59e0b, #c2410c);
 }
-.deck-news {
-  --b-top: linear-gradient(135deg, #f59e0b, #c2410c);
-}
-.house {
-  --b-front: linear-gradient(90deg, transparent 38%, #14532d 38% 62%, transparent 62%), #22c55e;
-  --b-side: #15803d;
-  --b-roof: #4ade80;
-}
-.hotel {
-  --b-front: repeating-linear-gradient(90deg, #7f1d1d 0 9%, #fecaca 9% 20%), #dc2626;
-  --b-side: repeating-linear-gradient(#7f1d1d 0 9%, #fecaca 9% 20%);
-  --b-roof: #f87171;
-}
-.rise {
-  animation: rise 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both;
-}
-@keyframes rise {
-  0% {
-    transform: translateZ(calc(var(--cell-px) * 2.5)) rotateZ(120deg) scale3d(0.2, 0.2, 0.2);
-  }
-  60% {
-    transform: translateZ(0) scale3d(1.2, 1.2, 0.6);
-  }
-}
-
 /* The landmarks: pictures standing on their plots (board/sights.ts). */
 .sight {
   position: absolute;
@@ -1027,14 +987,15 @@
 .rc-1 {
   animation-delay: -14s;
 }
-.car-body,
-.car-cabin {
-  --b-front: color-mix(in srgb, var(--b-top) 70%, #000);
-  --b-side: color-mix(in srgb, var(--b-top) 55%, #000);
+.ring-car canvas {
+  position: absolute;
+  left: calc(var(--cell-px) * -0.3);
+  top: calc(var(--cell-px) * -0.2);
+  width: calc(var(--cell-px) * 0.6);
+  height: calc(var(--cell-px) * 0.4);
 }
-.car-cabin {
-  --b-front: #1e293b;
-  --b-side: #334155;
+.is-3d .ring-car canvas {
+  transform: translateZ(calc(var(--cell-px) * 0.06));
 }
 @keyframes ring-road {
   0% {
@@ -1773,7 +1734,6 @@ button.tr-deed.on {
   .bz-panel,
   .gavel,
   .big-card,
-  .rise,
   .cash-pop {
     animation: none;
   }
@@ -1903,8 +1863,14 @@ button.tr-deed.on {
   font-size: 23cqw;
   line-height: 1.15;
 }
-.ga-board .tower {
-  --grow: 1;
+.ga-model {
+  width: 38cqw;
+  height: 46cqw;
+  margin: -42cqw 0 0 -19cqw;
+}
+.ga-model canvas {
+  width: 100%;
+  height: 100%;
 }
 .badge-game {
   font-weight: 750;
@@ -2142,5 +2108,159 @@ button.tr-deed.on {
   /* Parked, and not in the same place. */
   .rc-1 {
     transform: translate(calc(var(--cell-px) * 5.4), calc(var(--cell-px) * 6.02)) rotateZ(180deg);
+  }
+}
+
+/* ---------- hints for new players (coach.ts) ---------- */
+
+/* Its hints come up over the board. */
+.screen-game > .table-dock {
+  position: relative;
+  z-index: 3;
+}
+.hint-row {
+  position: relative;
+  flex: none;
+}
+/* The line stays in the middle. */
+.hint-row:has(.tip-btn:not([hidden])) {
+  padding: 0 42px;
+}
+.tip-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin-top: -18px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  font-size: 19px;
+  line-height: 1;
+  background: #fff3cd;
+  box-shadow: 0 0 0 1.5px #f2b632, 0 3px 8px rgba(120, 80, 0, 0.25);
+  z-index: 3;
+}
+.tip-btn[hidden] {
+  display: none;
+}
+/* Easier to hit than it looks. */
+.tip-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+}
+.coach {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 2px);
+  width: min(430px, calc(100% - 20px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 11px;
+  padding: 11px 13px 9px;
+  border-radius: 16px;
+  border: 2px solid #f2b632;
+  background: #fffaf0;
+  color: #1f2430;
+  box-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.5);
+  animation: coach-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  z-index: 40;
+}
+/* It points at the buttons. */
+.coach::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 13px;
+  height: 13px;
+  margin-left: -7px;
+  transform: rotate(45deg);
+  background: inherit;
+  border: solid #f2b632;
+  border-width: 0 2px 2px 0;
+}
+@keyframes coach-in {
+  from {
+    transform: translate(-50%, 14px) scale(0.92);
+    opacity: 0;
+  }
+}
+.coach-icon {
+  font-size: 28px;
+  line-height: 1.15;
+}
+.coach > div {
+  min-width: 0;
+  flex: 1;
+}
+.coach b {
+  font-size: 15.5px;
+  font-weight: 850;
+}
+.coach p {
+  margin: 2px 0 7px;
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+.coach-acts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.coach .coach-ok {
+  background: #f2b632;
+  color: #3a2700;
+  border-color: transparent;
+  font-weight: 800;
+  padding: 6px 16px;
+}
+.coach-off {
+  border: 0;
+  background: none;
+  color: #6b7280;
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+  padding: 6px 2px;
+}
+@media (max-height: 720px) {
+  .coach {
+    padding: 8px 11px 6px;
+    gap: 8px;
+  }
+  .coach-icon {
+    font-size: 22px;
+  }
+  .coach b {
+    font-size: 14.5px;
+  }
+  .coach p {
+    margin: 1px 0 4px;
+    font-size: 12.5px;
+    line-height: 1.32;
+  }
+  .coach .coach-ok {
+    padding: 4px 14px;
+  }
+}
+.nudge {
+  animation: nudge 1.3s ease-in-out infinite;
+}
+@keyframes nudge {
+  50% {
+    box-shadow: 0 0 0 5px rgba(242, 182, 50, 0.75), 0 0 22px rgba(242, 182, 50, 0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach,
+  .nudge {
+    animation: none;
+  }
+  .nudge {
+    box-shadow: 0 0 0 4px rgba(242, 182, 50, 0.75);
   }
 }

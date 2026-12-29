@@ -27,6 +27,7 @@ const HOW: Record<GameKind, readonly string[]> = {
     `🚔 In jail, roll a double, pay ${rupees(JAIL_FINE)} or use a pass. Three doubles in a row also land you there.`,
     'Short of money? Sell buildings or pledge squares. If that isn’t enough, you are bankrupt.',
     'The richest player after the last round wins, or the last one standing.',
+    '💡 New here? The game explains things as they come up, and the light bulb by the buttons says what a careful player would do.',
   ],
   chess: [
     'White moves first. A lobby’s two seats are White and Black: tap a seat or ⇄ to change sides.',

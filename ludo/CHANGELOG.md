@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.5.1
+
+### Fixed
+- **Business: the board flickered on phones**, mostly its lower part and most of all while it was dragged. The large drawing of the board, its edge and its shadow took more graphics memory than a phone has to spare, and the browser dropped parts of them for a moment. The board is one finished picture now, and the edge and the shadow of every game's board are small ones: a third of the memory (48 MB instead of 133 on a 3× screen).
+- **Business: the landmarks jumped while the board was dragged.** Each was drawn anew at every angle, one after the other. They keep their picture now and turn towards you with it.
+- **Business: names no longer fade** each time someone moves, which flickered in fast bot games.
+
 ## 6.5.0
 
 ### Added

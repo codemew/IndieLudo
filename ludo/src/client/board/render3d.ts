@@ -22,6 +22,10 @@ export interface View {
 
 /** How many times larger than shown they are drawn, before the card's own smoothing. */
 const OVER = 1.6;
+/** But never on more pixels than this: each takes 36 bytes of the phone's graphics memory while drawing. */
+const ROOM = 500_000;
+/** After this long without anything to draw (ms), that memory is given back. */
+const REST = 1500;
 /** The shadow maps' size (px): one from the sun, one from straight above. */
 const MAP = 512;
 const LOOKS = { antialias: true, alpha: true, premultipliedAlpha: true, depth: true, powerPreference: 'low-power' } as const;
@@ -136,6 +140,7 @@ class Renderer {
   private ground: { vao: WebGLVertexArrayObject; count: number };
   private at = new Map<string, WebGLUniformLocation | null>();
   lost = false;
+  private rest: ReturnType<typeof setTimeout> | undefined;
   /** There is no graphics card, the processor does its work: the same pictures, drawn smaller and only when they must be. */
   slow = false;
 
@@ -225,7 +230,9 @@ class Renderer {
   /** Draws them; the picture is in the lower left corner of `canvas`, larger than asked. */
   draw(models: readonly Solid[], v: View): { w: number; h: number } {
     const { gl, canvas } = this;
-    const over = this.slow ? 1 : OVER;
+    const over = this.slow ? 1 : Math.max(1, Math.min(OVER, Math.sqrt(ROOM / (v.w * v.h))));
+    clearTimeout(this.rest);
+    this.rest = setTimeout(() => ([canvas.width, canvas.height] = [1, 1]), REST);
     const [w, h] = [Math.round(v.w * over), Math.round(v.h * over)];
     if (canvas.width < w || canvas.height < h) [canvas.width, canvas.height] = [Math.max(canvas.width, w), Math.max(canvas.height, h)];
     const all = models.map((m) => this.meshOf(m));

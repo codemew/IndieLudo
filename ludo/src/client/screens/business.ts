@@ -12,8 +12,8 @@ import { SightLayer, paintModel, sightHtml, spinSights } from '../board/sights.j
 import { businessBoardSvg, decksHtml, homesSprite, ownStyle, route, townHtml, townSprites } from '../board/town.js';
 import { carModel } from '../board/townModels.js';
 import { VEHICLES, vehicleModel } from '../board/vehicles.js';
-import { slow3d } from '../board/render3d.js';
-import { is3d } from '../look.js';
+import { pictureOf } from '../board/flatten.js';
+import { is3d, onLookChange, theme } from '../look.js';
 import { Coach } from '../coach.js';
 import { vibrate } from '../haptics.js';
 import { play, playStep } from '../sound.js';
@@ -48,17 +48,34 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
   let looking: number | null = null;
   let thrown = false;
 
+  // ---------- the drawing of the board, as one picture ----------
+
+  const drawing = pictureOf($(root, '.town-svg') as unknown as SVGSVGElement, $<HTMLCanvasElement>(root, '.town-pic'));
+  let drawn = '';
+  const paintBoard = (): void => {
+    const [w, h] = [stage.cellPx * BOARD_COLS, stage.cellPx * BOARD_ROWS];
+    // Finer than the screen, since the leaning board shows its letters smaller and turned; the finer the screen, the less it takes.
+    const dpr = window.devicePixelRatio || 1;
+    const fine = dpr * (dpr >= 2.5 ? 1 : dpr >= 1.5 ? 1.2 : 1.5);
+    const key = `${w}x${h}@${fine}${theme()}`;
+    if (key === drawn) return;
+    drawn = key;
+    void drawing.paint(w, h, fine);
+  };
+  stage.onLayout(paintBoard);
+  const offLook = onLookChange(paintBoard);
+  paintBoard();
+
   // ---------- the vehicles ----------
 
   const cars = new Map<Color, { canvas: HTMLCanvasElement; yaw: number }>();
-  let boardYaw = 0;
   const paintCar = (c: Color): void => {
     const car = cars.get(c)!;
     const unit = stage.cellPx;
     if (!unit) return;
     const up = is3d() ? 30 : 42;
     const size = is3d() ? { w: unit * 1.4, h: unit * 1.3, unit: unit * 1.04, foot: unit * 0.3 } : { w: unit, h: unit, unit: unit * 0.86, foot: unit * (0.5 - 0.2 * Math.cos((up * Math.PI) / 180)) };
-    paintModel(car.canvas, [vehicleModel(c)!], { ...size, up, yaw: car.yaw + boardYaw, sharp: stage.zoomed });
+    paintModel(car.canvas, [vehicleModel(c)!], { ...size, up, yaw: car.yaw, sharp: stage.zoomed });
   };
   const paintCars = (): void => cars.forEach((_, c) => paintCar(c));
   /** Turns a vehicle the way it drives, a little towards you, so that you see its side. */
@@ -85,11 +102,6 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
     paintCars();
     paintRing();
     pieces.arrangeTags();
-  });
-  stage.onTurn((yaw) => {
-    if (Math.abs(yaw - boardYaw) < (yaw === 0 ? 0.01 : 3) || (yaw !== 0 && slow3d())) return;
-    boardYaw = yaw;
-    paintCars();
   });
   // The names are as wide as their letters, and those may still be on their way.
   void document.fonts?.ready.then(() => !sh.gone() && pieces.arrangeTags());
@@ -340,6 +352,7 @@ function makeBusiness(sh: Shell<PublicBusiness>): TableGame<PublicBusiness, Busi
     destroy: () => {
       sheet?.close();
       sights.destroy();
+      offLook();
     },
     extra: () => [
       ['📜 What happened', openStory],
@@ -683,6 +696,7 @@ export function businessScreen(root: HTMLElement): () => void {
       tilt: 32,
       html: `
         ${businessBoardSvg()}
+        <canvas class="town-pic" aria-hidden="true"></canvas>
         <div class="mark-layer" id="owners"></div>
         <div class="mark-layer bz-middle"><div id="bz-round"></div><div id="bz-pot"></div></div>
         <div class="prop-layer" id="sights"></div>

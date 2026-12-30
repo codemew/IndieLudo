@@ -21,6 +21,7 @@
   pointer-events: none;
 }
 .is-flat .board-ground,
+.is-flat .board-shade,
 .is-flat .board-slab {
   display: none;
 }
@@ -99,6 +100,21 @@
 .board-ground .slab-svg {
   fill: #000;
   stroke: #000;
+}
+
+/* The same as pictures, for a plain board (stage.ts, paintEdge). */
+canvas.board-slab {
+  inset: calc(var(--cell-px) * -0.24);
+  width: calc(100% + var(--cell-px) * 0.48);
+  height: calc(100% + var(--cell-px) * 0.48);
+}
+.board-shade {
+  position: absolute;
+  inset: calc(var(--cell-px) * -1.7);
+  width: calc(100% + var(--cell-px) * 3.4);
+  height: calc(100% + var(--cell-px) * 3.4);
+  pointer-events: none;
+  transform: translateZ(calc(var(--cell-px) * -0.75)) translate(0, calc(var(--cell-px) * 0.5)) scale(1.02);
 }
 
 /* The layers on the board keep their depth, so what stands on them can stand. */

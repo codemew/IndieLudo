@@ -198,6 +198,27 @@ describe.skipIf(!CHROME || !BUILT)('choosing a game, and playing the new ones', 
     await tap(first[0], '.tip-btn');
     expect(await text(first[0], '.coach')).toContain('Roll the dice');
     await tap(first[0], '.coach-ok');
+    // The board is one finished picture (a large drawing lost its lower part for a moment on phones short of
+    // memory), and dragging it round draws nothing anew: what stands on it only turns.
+    await alice.waitForSelector('.town-pic.is-ready');
+    expect(await alice.$eval('.town-svg', (s) => getComputedStyle(s).opacity)).toBe('0');
+    expect(await alice.$eval('.town-pic', (c) => {
+      const { width: w, height: h } = c as HTMLCanvasElement;
+      const g = (c as HTMLCanvasElement).getContext('2d')!;
+      // Something is drawn in every part of it, the lowest corners included.
+      return [[0.05, 0.03], [0.95, 0.03], [0.5, 0.6], [0.05, 0.97], [0.95, 0.97]].every(([x, y]) => g.getImageData(Math.floor(x * w), Math.floor(y * h), 1, 1).data[3] === 255);
+    })).toBe(true);
+    await sleep(4000);
+    await alice.evaluate(`{ window.__drawn = 0; const p = CanvasRenderingContext2D.prototype; for (const k of ['drawImage', 'clearRect']) { const f = p[k]; p[k] = function (...a) { window.__drawn++; return f.apply(this, a); }; } }`);
+    const wrap = await alice.$eval('#board-wrap', (w) => w.getBoundingClientRect().toJSON() as DOMRect);
+    await alice.mouse.move(wrap.x + 150, wrap.y + 200);
+    await alice.mouse.down();
+    for (let i = 1; i <= 8; i++) await alice.mouse.move(wrap.x + 150 + i * 14, wrap.y + 200 + i * 3);
+    expect(await alice.$eval('.board-plane', (p) => Math.abs(parseFloat((p as HTMLElement).style.getPropertyValue('--yaw'))))).toBeGreaterThan(8);
+    await sleep(500);
+    await alice.mouse.up();
+    await until('the board to swing back', () => alice.$eval('.board-plane', (p) => parseFloat((p as HTMLElement).style.getPropertyValue('--yaw')) === 0));
+    expect(await alice.evaluate('window.__drawn')).toBe(0);
     // Whose vehicle is whose: a name on each, whole and on the screen, and neither covers the other.
     for (const view of ['3D', '2D']) {
       const tags = await alice.$$eval('.name-tag', (all) => all.map((e) => ({ name: e.textContent, ...JSON.parse(JSON.stringify(e.getBoundingClientRect())) })) as { name: string; left: number; right: number; top: number; bottom: number }[]);

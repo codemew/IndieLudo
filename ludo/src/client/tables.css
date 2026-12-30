@@ -753,13 +753,24 @@
   stroke: color-mix(in srgb, #1e293b 55%, var(--grid));
   stroke-width: 2.5;
 }
-/* Twice as fine as the screen: the leaning board shows its letters smaller and turned, and this keeps them crisp. */
-.town-svg {
-  width: 200%;
-  height: 200%;
-  transform: scale(0.5);
-  transform-origin: 0 0;
-  will-change: transform;
+/* The board as one picture (board/flatten.ts). Once it is there, the drawing behind it only says what was tapped. */
+.town-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  pointer-events: none;
+  display: none;
+}
+.is-3d .town-pic {
+  border-radius: calc(var(--cell-px) * 0.35);
+}
+.town-pic.is-ready {
+  display: block;
+}
+.town-svg:has(+ .town-pic.is-ready) {
+  opacity: 0;
 }
 .bz-tile {
   cursor: pointer;
@@ -843,6 +854,10 @@
 .board-business .mark-layer {
   pointer-events: none;
 }
+/* No larger than what is on it. */
+.board-business .bz-middle {
+  inset: calc(var(--cell-px) * 9) calc(var(--cell-px) * 2.6) calc(var(--cell-px) * 2);
+}
 .board-business.is-3d .mark-layer {
   transform: translateZ(1px);
 }
@@ -859,11 +874,11 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 #bz-round {
-  top: calc(var(--cell-px) * 10.32);
+  top: calc(var(--cell-px) * 1.32);
   font-size: calc(var(--cell-px) * 0.36);
 }
 #bz-pot {
-  top: calc(var(--cell-px) * 9.24);
+  top: calc(var(--cell-px) * 0.24);
   display: grid;
   justify-items: center;
   font-size: calc(var(--cell-px) * 0.36);
@@ -1080,10 +1095,6 @@
   --lift: calc(var(--cell-px) * (1.12 / var(--k, 1) + var(--row, 0) * 0.36));
   /* A little nearer to you than anything that stands: neither a vehicle nor a landmark hides a name. */
   transform: rotateZ(calc(var(--yaw, 0deg) * -1)) rotateX(calc(var(--tilt, 0deg) * -1)) translateZ(calc(var(--cell-px) * 1.2)) translate(calc(-50% + var(--cell-px) * var(--aside, 0) * var(--k, 1)), 0) scale(var(--k, 1)) translateY(calc(var(--lift) * -1));
-}
-/* The names wait while someone moves: only the one on its way keeps its own. */
-#tokens:has(.hopping, .flying) .piece:not(.hopping, .flying) .name-tag {
-  opacity: 0.55;
 }
 
 /* The pieces: a figure on a round foot in its player's colour. */
@@ -2113,6 +2124,14 @@ button.tr-deed.on {
 
 /* ---------- hints for new players (coach.ts) ---------- */
 
+/* What stands round the board is drawn in pieces no larger than they are. Left to itself the browser
+   puts all of it on sheets as large as the screen, above and below the board, and a phone short of
+   graphics memory drops parts of those for a moment. */
+.screen-table > .game-top,
+.screen-table > .players,
+.screen-table > .dock {
+  will-change: transform;
+}
 /* Its hints come up over the board. */
 .screen-game > .table-dock {
   position: relative;

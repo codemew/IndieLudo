@@ -161,7 +161,7 @@ export function townSprites(built: number): Map<string, Sprite> {
   });
   TREES.forEach(([x, y, look, size], i) => out.set(`tree${i}`, { x, y, size, yaw: i * 40, frame: { w: 0.95, up: 0.62, down: 0.24 }, models: () => [treeModel(look)] }));
   out.set('fountain', { x: 4.5, y: 4.08, size: 1, yaw: 0, frame: { w: 1.1, up: 0.55, down: 0.34 }, models: () => [fountainModel()] });
-  out.set('sign', { x: 4.5, y: 5.62, size: 1, yaw: 0, fixed: true, up: [20, 14], frame: { w: 2.4, up: 1.05, down: 0.16 }, models: () => [signModel()] });
+  out.set('sign', { x: 4.5, y: 5.62, size: 1, yaw: 0, up: [20, 14], frame: { w: 2.4, up: 1.05, down: 0.16 }, models: () => [signModel()] });
   return out;
 }
 

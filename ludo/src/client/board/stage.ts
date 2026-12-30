@@ -11,6 +11,8 @@ const MAX_YAW = 32;
 const TILT_RANGE = [12, 58] as const;
 /** The board's edge sticks out this far beyond its squares (in squares) on every side; stage.css draws it. */
 const RIM = 0.24;
+/** The shadow's picture reaches this far beyond the squares. */
+const SHADE = 1.7;
 /** How thick the board is, in squares: six slices (stage.css `.board-slab`). */
 const THICK = 0.54;
 /** A finger must move this far (px) before it turns the board instead of tapping it. */
@@ -111,16 +113,19 @@ export class Stage {
   private spring: number | null = null;
   private off: (() => void)[] = [];
   private resized = new Set<() => void>();
-  private turned = new Set<(yaw: number) => void>();
 
   constructor(private o: StageOptions) {
     this.tilt = this.lean = o.tilt ?? TILT;
     const slab = o.outline ?? '<div class="slab-face"></div>';
+    // The shadow and the lower slices of a plain board are small pictures (paintEdge): drawn in full they
+    // took more of a phone's graphics memory than the board itself, and parts of it blinked.
+    const edge = o.outline
+      ? `<div class="board-ground" aria-hidden="true">${slab}</div>${[6, 5, 4, 3, 2, 1].map((i) => `<div class="board-slab" style="--i:${i}" aria-hidden="true">${slab}</div>`).join('')}`
+      : `<canvas class="board-shade" aria-hidden="true"></canvas>${[6, 5, 4, 3, 2, 1].map((i) => `<canvas class="board-slab" style="--i:${i}" aria-hidden="true"></canvas>`).join('')}`;
     this.board = el(`
       <div class="board ${o.cls ?? ''}" id="board" style="--bw:${o.cols};--bh:${o.rows};${o.style ?? ''}">
         <div class="board-cam"><div class="board-plane">
-          <div class="board-ground" aria-hidden="true">${slab}</div>
-          ${[6, 5, 4, 3, 2, 1].map((i) => `<div class="board-slab" style="--i:${i}" aria-hidden="true">${slab}</div>`).join('')}
+          ${edge}
           ${o.html}
           <i class="board-probe" aria-hidden="true"></i>
         </div></div>
@@ -146,6 +151,7 @@ export class Stage {
     const screen = this.o.wrap.closest<HTMLElement>('.screen');
     const before = screen?.dataset.look;
     if (screen) screen.dataset.look = theme();
+    this.paintEdge();
     // Another theme in the middle of a game: the new colours come out of a flash of light.
     if (before && before !== theme() && !reducedMotion()) this.cam.animate([{ filter: 'brightness(2.2) saturate(0.2)' }, { filter: 'brightness(1) saturate(1)' }], { duration: 700, easing: 'ease-out' });
     if (this.shown3d === is3d()) return;
@@ -177,8 +183,69 @@ export class Stage {
     this.board.style.setProperty('--cell-px', `${width / cols}px`);
     this.cam.style.perspective = is3d() ? `${distance}px` : '';
     this.cam.style.transform = is3d() ? `translateY(${shift.toFixed(1)}px)` : '';
+    this.paintEdge();
     this.pose();
     for (const fn of this.resized) fn();
+  }
+
+  /** The shadow under a plain board and the slices of its edge, as pictures no finer than they need to be. */
+  private paintEdge(): void {
+    const { width, height } = this.fit;
+    if (!is3d() || !width) return;
+    const cell = width / this.o.cols;
+    const key = `${width}x${height}${theme()}`;
+    const shade = this.board.querySelector<HTMLCanvasElement>('.board-shade');
+    if (!shade || shade.dataset.key === key) return;
+    shade.dataset.key = key;
+    const round = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void => {
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.fill();
+    };
+    /** Sets a picture's size: `out` squares larger than the board on every side, `k` pixels for one of the page's. */
+    const open = (c: HTMLCanvasElement, out: number, k: number): CanvasRenderingContext2D | null => {
+      c.width = Math.round((width + 2 * out * cell) * k);
+      c.height = Math.round((height + 2 * out * cell) * k);
+      return c.getContext('2d');
+    };
+    const css = getComputedStyle(this.board);
+    const side = css.getPropertyValue('--slab-side').trim() || '#a57c47';
+    // The top one is lit, from the upper left corner to the lower right one.
+    const lit = css.getPropertyValue('--slab-top').match(/#[0-9a-f]{6}/gi) ?? [side];
+    const slices = [...this.board.querySelectorAll<HTMLCanvasElement>('canvas.board-slab')];
+    for (const c of slices) {
+      const top = c === slices.at(-1);
+      const k = top ? 2 : 1.25;
+      const g = open(c, RIM, k);
+      if (!g) return;
+      if (top) {
+        const light = g.createLinearGradient(0, 0, c.width, c.height);
+        lit.forEach((v, i) => light.addColorStop(lit.length > 1 ? i / (lit.length - 1) : 0, v));
+        // A thin bright line along its edge.
+        g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        round(g, 0, 0, c.width, c.height, 0.6 * cell * k);
+        g.fillStyle = light;
+        round(g, k, k, c.width - 2 * k, c.height - 2 * k, 0.6 * cell * k - k);
+      } else {
+        g.fillStyle = side;
+        round(g, 0, 0, c.width, c.height, 0.6 * cell * k);
+      }
+    }
+    // Soft by itself: a live blur would be worked out again for every frame while the board moves.
+    const k = 0.25;
+    const g = open(shade, SHADE, k);
+    if (!g) return;
+    const [w, h] = [shade.width, shade.height];
+    const off = (SHADE - RIM) * cell * k;
+    g.fillStyle = '#000';
+    g.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    g.shadowBlur = 1.15 * cell * k;
+    g.shadowOffsetX = 2 * w;
+    round(g, off - 2 * w, off, w - 2 * off, h - 2 * off, 0.6 * cell * k);
   }
 
   /** The board's size in squares. */
@@ -194,11 +261,6 @@ export class Stage {
     return is3d() ? this.fit.scale : 1;
   }
 
-  /** Called while the board is being turned, with how far (degrees). */
-  onTurn(fn: (yaw: number) => void): void {
-    this.turned.add(fn);
-  }
-
   /** Called whenever the board changes size or is turned back. */
   onLayout(fn: () => void): void {
     this.resized.add(fn);
@@ -208,14 +270,12 @@ export class Stage {
     const s = this.plane.style;
     if (!is3d()) {
       s.transform = '';
-      for (const fn of this.turned) fn(0);
       return;
     }
     s.setProperty('--tilt', `${this.lean.toFixed(2)}deg`);
     s.setProperty('--yaw', `${this.yaw.toFixed(2)}deg`);
     const k = this.fit.scale.toFixed(4);
     s.transform = `scale3d(${k}, ${k}, ${k}) rotateX(${this.lean.toFixed(2)}deg) rotateZ(${this.yaw.toFixed(2)}deg)`;
-    for (const fn of this.turned) fn(this.yaw);
   }
 
   /** Where a square (or a box of squares) is on the screen now, whichever way the board leans. */

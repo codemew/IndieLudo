@@ -57,18 +57,19 @@ export interface Sprite extends Spot {
   models: () => readonly Solid[];
   frame?: Frame;
   up?: readonly [solid: number, flat: number];
-  /** Always shows its front, however the board is turned. */
-  fixed?: boolean;
   /** Tapping it is tapping this square. */
   square?: number;
   /** For the page: what is built where. */
   data?: Record<string, string>;
 }
 
+/** No picture has more pixels than this. */
+const LARGEST = 360_000;
+
 /** Draws a model on a canvas `w` × `h` CSS pixels large. `foot`: how far its middle is from the canvas's bottom edge; `unit`: how large a square is. */
 export function paintModel(canvas: HTMLCanvasElement, models: readonly Solid[], o: { w: number; h: number; unit: number; foot: number; yaw: number; up: number; sharp?: number; plain?: boolean }): void {
   // Finer than the screen: the leaning board shows it turned and a little smaller, and its edges stay smooth.
-  const k = Math.min(4, (globalThis.devicePixelRatio || 1) * (o.sharp ?? 1) * (slow3d() ? 1 : 1.35));
+  const k = Math.min(3, (globalThis.devicePixelRatio || 1) * (o.sharp ?? 1) * (slow3d() ? 1 : 1.35), Math.sqrt(LARGEST / Math.max(1, o.w * o.h)));
   const [w, h] = [Math.max(1, Math.round(o.w * k)), Math.max(1, Math.round(o.h * k))];
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   // A browser that can't draw shows the board without them.
@@ -109,7 +110,11 @@ function flagOf(color: Color, left: boolean): Solid {
   return m;
 }
 
-/** Everything that stands on the board and doesn't move by itself. They are drawn a few at a time, so that a slow phone never waits for them. */
+/**
+ * Everything that stands on the board and doesn't move by itself. They are drawn a few at a time, so
+ * that a slow phone never waits for them, and only when they change: turning the board turns the
+ * finished pictures towards you. (Drawn anew at every angle, they changed one after the other: it flickered.)
+ */
 export class SightLayer {
   private all = new Map<string, { el: HTMLCanvasElement; s: Sprite }>();
   private owners = new Map<number, Color>();
@@ -117,7 +122,6 @@ export class SightLayer {
   /** Without a graphics card everything is drawn plainly first, so that nothing is missing, and finely after that: these have had their turn. */
   private sketched = new Set<string>();
   private frame: number | null = null;
-  private yaw = 0;
 
   constructor(private layer: HTMLElement, private stage: Stage) {
     for (const [i, s] of SPOTS) {
@@ -131,17 +135,14 @@ export class SightLayer {
       });
     }
     stage.onLayout(() => this.repaint());
-    stage.onTurn((yaw) => {
-      // Dragging the board round shows them from the side, where the graphics card can keep up.
-      if (Math.abs(yaw - this.yaw) < (yaw === 0 ? 0.01 : 3) || (yaw !== 0 && slow3d())) return;
-      this.yaw = yaw;
-      this.repaint();
-    });
   }
 
   /** Puts something on the board, or changes what is there under this name. */
   put(key: string, s: Sprite): void {
-    let el = this.all.get(key)?.el;
+    const old = this.all.get(key);
+    let el = old?.el;
+    // The same as before: nothing to draw.
+    if (old && old.s.x === s.x && old.s.y === s.y && old.s.size === s.size && old.s.yaw === s.yaw && old.s.models()[0] === s.models()[0]) return;
     if (!el) {
       el = document.createElement('canvas');
       el.className = 'stand sight';
@@ -229,7 +230,7 @@ export class SightLayer {
     const unit = this.stage.cellPx * s.size;
     if (!unit) return;
     const f = s.frame ?? FRAME;
-    paintModel(el, s.models(), { w: unit * f.w, h: unit * (f.up + f.down), unit, foot: unit * f.down, yaw: s.fixed ? 0 : s.yaw + this.yaw, up: (s.up ?? UP)[is3d() ? 0 : 1], sharp: this.stage.zoomed, plain });
+    paintModel(el, s.models(), { w: unit * f.w, h: unit * (f.up + f.down), unit, foot: unit * f.down, yaw: s.yaw, up: (s.up ?? UP)[is3d() ? 0 : 1], sharp: this.stage.zoomed, plain });
   }
 
   destroy(): void {
@@ -252,7 +253,8 @@ export function spinSights(box: Element): void {
     const draw = (now: number): void => {
       if (!c.isConnected) return;
       const { clientWidth: w, clientHeight: h } = c;
-      const still = reducedMotion() || slow3d();
+      // In a bot battle there is no time to look at it from all sides.
+      const still = reducedMotion() || slow3d() || atTempo(1) < 1;
       // Thirty pictures a second are plenty for something this slow.
       if (w && now - last > 32) {
         last = now;
